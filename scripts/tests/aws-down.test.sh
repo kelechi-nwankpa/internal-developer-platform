@@ -80,7 +80,16 @@ if [[ "$a" == *" delete-security-group "* ]]; then
   fi
 fi
 case "$a" in
-  *" delete-"* | *" detach-"* | *" change-resource-record-sets "*) echo "aws ${a:0:110}" >>"$FAKE_LOG"; exit 0 ;;
+  *" change-resource-record-sets "*)
+    # Log what Route 53 would be asked to do, read back out of the JSON.
+    # A TXT value carries its own quotes; if they were lost on the way
+    # here the JSON no longer parses and the line says so.
+    batch=""; prev=""
+    for w in "$@"; do [[ "$prev" == --change-batch ]] && batch="$w"; prev="$w"; done
+    what=$(jq -r '.Changes[] | "\(.Action) \(.ResourceRecordSet.Name) \(.ResourceRecordSet.Type) \(.ResourceRecordSet.ResourceRecords[0].Value // "-")"' \
+      <<<"$batch" 2>/dev/null) || what="UNPARSEABLE"
+    echo "aws route53 change-resource-record-sets $what" >>"$FAKE_LOG"; exit 0 ;;
+  *" delete-"* | *" detach-"*) echo "aws ${a:0:110}" >>"$FAKE_LOG"; exit 0 ;;
 esac
 case "$a" in
   "sts get-caller-identity"*) echo '{}' ;;
@@ -122,7 +131,7 @@ case "$a" in
     else echo '{"HostedZones":[{"Name":"idp.seniormankelz.dev.","Id":"/hostedzone/Z1"},{"Name":"shop.example.","Id":"/hostedzone/ZSHOP"}]}'; fi ;;
   "route53 list-resource-record-sets --hosted-zone-id Z1"*)
     if done_ change-resource-record-sets; then echo '{"ResourceRecordSets":[{"Name":"idp.seniormankelz.dev.","Type":"NS"}]}'
-    else echo '{"ResourceRecordSets":[{"Name":"idp.seniormankelz.dev.","Type":"NS"},{"Name":"platform-hello.idp.seniormankelz.dev.","Type":"A","TTL":300}]}'; fi ;;
+    else echo '{"ResourceRecordSets":[{"Name":"idp.seniormankelz.dev.","Type":"NS"},{"Name":"platform-hello.idp.seniormankelz.dev.","Type":"A","TTL":300,"ResourceRecords":[{"Value":"1.2.3.4"}]},{"Name":"_acme-challenge.idp.seniormankelz.dev.","Type":"TXT","TTL":60,"ResourceRecords":[{"Value":"\"left-by-cert-manager\""}]}]}'; fi ;;
   "s3api list-buckets"*) if done_ "delete-bucket --bucket ours-bucket"; then echo "shop-bucket"; else echo "ours-bucket shop-bucket"; fi ;;
   "s3api get-bucket-tagging --bucket ours-bucket"*) echo "idp" ;;
   "s3api get-bucket-tagging --bucket lying-bucket"*) echo "shop" ;;
@@ -177,7 +186,8 @@ teardown() { # prints "<exit code>|<last line>"; the call record is in $FAKE_LOG
 EXPECTED_SWEEP='aws elbv2 delete-load-balancer --region eu-west-1 --load-balancer-arn arn:lb/ours
 aws elbv2 delete-target-group --region eu-west-1 --target-group-arn arn:tg/ours-443
 aws elbv2 delete-target-group --region eu-west-1 --target-group-arn arn:tg/ours-80
-aws route53 change-resource-record-sets --hosted-zone-id Z1 --change-batch {"Changes":[{"Action":"DELETE","Resourc
+aws route53 change-resource-record-sets DELETE platform-hello.idp.seniormankelz.dev. A 1.2.3.4
+aws route53 change-resource-record-sets DELETE _acme-challenge.idp.seniormankelz.dev. TXT "left-by-cert-manager"
 aws s3api delete-objects --bucket ours-bucket --delete {"Objects":[{"Key":"a.txt","VersionId":"v1"},{"Key":"b.txt"
 aws s3api delete-bucket --bucket ours-bucket
 aws iam detach-role-policy --role-name idp-x --policy-arn arn:aws:iam::111122223333:policy/idp-x
@@ -204,7 +214,7 @@ echo "plan mode changes nothing"
 : >"$FAKE_LOG"
 out=$(AWS_REGION=eu-west-1 CDK_DIR="$FAKE" WORKLOAD_STACKS="VpcStack" ZONE_NAME=idp.seniormankelz.dev CLUSTER_NAME=idp \
   bash "$HERE/../aws-down.sh" --plan 2>&1); rc=$?
-expect "--plan exits 0 and lists 10 items" "0 10" "$rc $(grep -c -E '^  (aws|delete_)' <<<"$out")"
+expect "--plan exits 0 and lists 11 items" "0 11" "$rc $(grep -c -E '^  (aws|delete_)' <<<"$out")"
 expect "--plan made no changing call" "" "$(cat "$FAKE_LOG")"
 expect "no confirmation, no --yes → aborts and changes nothing" "1 " \
   "$(echo n | AWS_REGION=eu-west-1 CDK_DIR="$FAKE" WORKLOAD_STACKS="VpcStack" ZONE_NAME=idp.seniormankelz.dev CLUSTER_NAME=idp bash "$HERE/../aws-down.sh" >/dev/null 2>&1; echo "$? $(cat "$FAKE_LOG")")"

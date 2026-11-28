@@ -634,7 +634,7 @@ comes first.
 | 1 | Network | No NAT, 9 Interface endpoints | One NAT Gateway, endpoints removed | **Done** (ADR-0035) |
 | 2 | Fargate profiles | `kube-system`, `default` | The eight namespaces of the slice, in three profiles | **Done** (ADR-0010 postscript) |
 | 3 | Load balancer | Host ports on kind | AWS Load Balancer Controller + IAM role | **Built, not yet run** (3a role, 3b install, 3c Gateway, 3d teardown test; ADR-0036/0037, ADR-0033 update) |
-| 4 | Certificates | Self-signed | Let's Encrypt, DNS-01 through Route53 | **In progress** (4a role, 4b install and issuers built; ADR-0038, ADR-0017 update; 4c certificate, 4d fixed nameservers to do) |
+| 4 | Certificates | Self-signed | Let's Encrypt, DNS-01 through Route53 | **In progress** (4a role, 4b install and issuers, 4c certificate built; ADR-0038, ADR-0017 update; 4d fixed nameservers to do) |
 | 5 | DNS | In-memory provider | Route53 provider + IAM role | To do |
 | 6 | Crossplane | MinIO only | provider-aws, IAM limited to `idp-*` | To do |
 | 7 | Install path | One root app (kind) | A smaller root app for EKS | To do |
@@ -863,6 +863,33 @@ so Namecheap is set once. Four tasks: 4a role, 4b install and issuers,
 - Not proven until the session: that the webhook answers on Fargate,
   that the controller gets the role's credentials, and that Let's
   Encrypt can see the challenge record (needs the delegation, 4d).
+
+**4c — the certificate on EKS (built 2026-11-28).**
+
+- The Certificate is the same on kind and EKS except who signs it.
+  `platform/gateway/certificate.yaml` became `certificate-kind.yaml`
+  (the EKS app skips `*-kind.yaml`), and
+  `platform/gateway-eks/certificate.yaml` is the EKS copy. Same object
+  name, so kind sees no change.
+- The EKS copy names `letsencrypt-staging`. In the session, once the
+  staging certificate is Ready, one commit changes that line to
+  `letsencrypt-prod` (about two minutes of cluster time, about $0.02).
+  After the session it goes back to staging. Rejected: starting on
+  production (a wrong IAM condition could use up the 5 failed
+  validations an hour), two Certificates at once (production is then
+  not held back by staging), patching the live object (ArgoCD undoes
+  it).
+- `make eks-apps-test`: the two copies may differ in the issuer name
+  only; the EKS issuer must be one of the two Let's Encrypt issuers;
+  every name on the certificate must need a challenge record that
+  cert-manager's IAM role may write (ADR-0038). 9 deliberate breakages
+  each fail; switching to prod passes.
+- Teardown: the sweep already deletes every extra record in the zone.
+  `make down-test` now has a leftover `_acme-challenge` TXT record and
+  checks the delete request still carries the value with its quotes.
+  Breaking the quoting on purpose fails the test.
+- Not proven until the session: issuance itself, and that changing the
+  issuer name makes cert-manager issue again without help.
 
 ### Before the session
 

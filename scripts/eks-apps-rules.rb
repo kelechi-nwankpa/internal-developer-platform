@@ -160,6 +160,7 @@ cm_ns = cm_ts[/CERT_MANAGER_NAMESPACE = '([^']+)'/, 1] or abort 'CERT_MANAGER_NA
 cm_sa = cm_ts[/CERT_MANAGER_SERVICE_ACCOUNT = '([^']+)'/, 1] or abort 'CERT_MANAGER_SERVICE_ACCOUNT not found'
 zone = read.call('infra/bin/idp.ts')[/const zoneName = '([^']+)'/, 1] or abort 'zoneName not found in infra/bin/idp.ts'
 digest = /\Asha256:[0-9a-f]{64}\z/
+acme_label = cm_ts[/ACME_CHALLENGE_LABEL = '([^']+)'/, 1] or abort 'ACME_CHALLENGE_LABEL not found'
 
 if (cm = apps['cert-manager'])
   v = cm.dig('spec', 'source', 'helm', 'valuesObject') || {}
@@ -225,6 +226,37 @@ if (iss_app = apps['cert-manager-issuers'])
   bad << "issuers: unexpected ClusterIssuer(s) #{extra.join(', ')}" unless extra.empty?
 else
   bad << 'cert-manager-issuers: Application not found'
+end
+
+# --- the edge certificate on EKS -----------------------------------------
+# Same Certificate as on kind except who signs it, and every name on it
+# must be one cert-manager's IAM role can prove (ADR-0038).
+le_issuers = %w[letsencrypt-staging letsencrypt-prod]
+kind_certs = docs_in.call('platform/gateway').select { |o| o['kind'] == 'Certificate' }
+eks_certs = docs_in.call('platform/gateway-eks').select { |o| o['kind'] == 'Certificate' }
+if kind_certs.size == 1 && eks_certs.size == 1
+  kind_cert = kind_certs.first
+  eks_cert = eks_certs.first
+  ref = eks_cert.dig('spec', 'issuerRef') || {}
+  bad << "certificate: EKS issuer is #{ref['name'].inspect}, expected one of #{le_issuers.join(', ')}" unless
+    ref['kind'] == 'ClusterIssuer' && le_issuers.include?(ref['name'])
+  without_issuer_name = lambda do |c|
+    c = Marshal.load(Marshal.dump(c))
+    (c['spec'] ||= {})['issuerRef'] = (c['spec']['issuerRef'] || {}).reject { |k, _| k == 'name' }
+    c
+  end
+  bad << 'certificate: the kind and EKS copies differ in more than the issuer name' unless
+    without_issuer_name.call(kind_cert) == without_issuer_name.call(eks_cert)
+  role_patterns = ["#{acme_label}.#{zone}", "#{acme_label}.*.#{zone}"]
+  names = eks_cert.dig('spec', 'dnsNames') || []
+  bad << 'certificate: no dnsNames' if names.empty?
+  names.each do |n|
+    challenge = "#{acme_label}.#{n.sub(/\A\*\./, '')}"
+    bad << "certificate: #{n} needs the record #{challenge}, which cert-manager's IAM role may not write" unless
+      role_patterns.any? { |p| File.fnmatch(p, challenge) }
+  end
+else
+  bad << "certificate: expected one Certificate in platform/gateway and one in platform/gateway-eks (found #{kind_certs.size} and #{eks_certs.size})"
 end
 
 if bad.empty?

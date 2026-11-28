@@ -2,17 +2,17 @@
 # gateway — the shared edge Gateway, as it runs on EKS.
 #
 # WHY two sources: everything about the edge is the same on kind and EKS
-# (GatewayClass, Gateway, certificate, HTTP redirect) except two files:
-# how the proxy is reached, and the namespace's Pod Security level.
-# So this app takes the shared folder minus its two kind-only files, and
-# adds the EKS versions of those two from platform/gateway-eks/.
+# (GatewayClass, Gateway, HTTP redirect) except three files: how the
+# proxy is reached, the namespace's Pod Security level, and who signs
+# the certificate. So this app takes the shared folder minus its three
+# kind-only files, and adds the EKS versions from platform/gateway-eks/.
 #
 # Alternatives rejected:
 #   - Copy all six files: two copies of the Gateway drift apart, and the
 #     point of the project is "same manifests on kind and EKS".
 #   - Kustomize base + overlays: the usual answer, and the right one once
 #     more than two files differ. Today it would move every file of a
-#     working kind setup to change two.
+#     working kind setup to change three.
 #
 # `make eks-apps-test` fails if a kind-only file is not excluded here.
 #
@@ -39,7 +39,7 @@ spec:
         # Any file named *-kind.yaml is kind-only by convention.
         # namespace.yaml is kind-only by content (privileged).
         exclude: '{*-kind.yaml,namespace.yaml}'
-    # EKS-only replacements for the two excluded files.
+    # EKS-only replacements for the excluded files.
     - repoURL: https://github.com/kelechi-nwankpa/internal-developer-platform.git
       targetRevision: HEAD
       path: platform/gateway-eks

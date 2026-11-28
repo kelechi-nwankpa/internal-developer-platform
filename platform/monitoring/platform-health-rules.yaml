@@ -67,8 +67,9 @@ spec:
               `docker exec idp-control-plane crictl rmi --prune`.
 
     # ── Certificates ──────────────────────────────────────────────────
-    # cert-manager renews 30 days before expiry (certificate.yaml). Being
-    # inside 14 days therefore means renewal has been failing for 16 days.
+    # cert-manager renews 30 days before expiry (the edge Certificate in
+    # platform/gateway/). Being inside 14 days therefore means renewal
+    # has been failing for 16 days.
     - name: platform-certificates
       rules:
         - alert: CertificateExpiringSoon

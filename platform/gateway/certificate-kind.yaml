@@ -22,9 +22,10 @@
 # has its own ArgoCD health, and does not depend on cert-manager's
 # gateway-shim being enabled.
 #
-# Issuer `selfsigned` is the kind value (browsers and curl need -k). On EKS
-# this becomes the Let's Encrypt DNS-01 issuer; a wildcard cannot be issued
-# with HTTP-01.
+# KIND ONLY (the file name ends in -kind, so the EKS app skips it). The
+# issuer here is `selfsigned`: browsers and curl need -k. The EKS copy is
+# platform/gateway-eks/certificate.yaml and differs in the issuer name
+# only; `make eks-apps-test` fails if the two differ anywhere else.
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:

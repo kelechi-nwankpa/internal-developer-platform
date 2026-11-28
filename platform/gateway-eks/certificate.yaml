@@ -1,0 +1,51 @@
+---
+# The one TLS certificate for the edge, as issued on EKS (Phase 9, gap 4).
+#
+# Same object as platform/gateway/certificate-kind.yaml (read that file
+# for why one wildcard, and why an explicit Certificate). ONE line
+# differs: the issuer. On kind nothing on the internet can reach us, so
+# the certificate is self-signed. On EKS Let's Encrypt signs it.
+# `make eks-apps-test` fails if the two files differ anywhere else.
+#
+# WHY this names the STAGING issuer:
+#   A session starts here. Staging certificates are not trusted by
+#   browsers, but staging forgives mistakes: if the IAM conditions, the
+#   DNS delegation or the webhook are wrong, we find out without using
+#   up production's limit (5 failed validations per hour).
+#   Once `kubectl get certificate -n gateway` shows Ready=True, the
+#   runbook changes `letsencrypt-staging` to `letsencrypt-prod` below,
+#   in one commit. cert-manager sees the issuer changed and issues again.
+#   After the session the line goes back to staging.
+#
+# Alternatives rejected:
+#   - Start on production: one wrong IAM condition and cert-manager's
+#     retries can lock us out for the rest of a three-hour session.
+#   - Two Certificates at once (staging and prod): production is then
+#     not held back by anything, which was the point of staging.
+#   - Patch the live object by hand: ArgoCD would undo it (self-heal),
+#     and "what is in Git" would no longer be what runs.
+#   The price of the chosen way: one small commit while the cluster
+#   bills, about two minutes (about $0.02 at $0.47 an hour).
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: edge-wildcard
+  namespace: gateway
+  labels:
+    app.kubernetes.io/part-of: platform-edge
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  secretName: edge-wildcard-tls
+  dnsNames:
+    - "*.idp.seniormankelz.dev"
+  duration: 2160h  # 90 days
+  renewBefore: 720h  # 30 days
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+    rotationPolicy: Always
+  issuerRef:
+    group: cert-manager.io
+    kind: ClusterIssuer
+    name: letsencrypt-staging

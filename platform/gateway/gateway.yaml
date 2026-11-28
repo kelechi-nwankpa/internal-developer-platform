@@ -22,7 +22,8 @@
 #
 # Two listeners:
 #   https (443)  terminates TLS with the platform wildcard certificate
-#                (certificate.yaml). Team routes attach HERE, with
+#                (certificate-kind.yaml; on EKS the copy in
+#                platform/gateway-eks/). Team routes attach HERE, with
 #                `sectionName: https`.
 #   http  (80)   accepts routes from this namespace only; its single route
 #                is the redirect to HTTPS (http-redirect.yaml).
