@@ -154,6 +154,79 @@ else
   bad << 'gateway: Application not found'
 end
 
+# --- cert-manager on EKS -------------------------------------------------
+cm_ts = read.call('infra/lib/cert-manager-role.ts')
+cm_ns = cm_ts[/CERT_MANAGER_NAMESPACE = '([^']+)'/, 1] or abort 'CERT_MANAGER_NAMESPACE not found'
+cm_sa = cm_ts[/CERT_MANAGER_SERVICE_ACCOUNT = '([^']+)'/, 1] or abort 'CERT_MANAGER_SERVICE_ACCOUNT not found'
+zone = read.call('infra/bin/idp.ts')[/const zoneName = '([^']+)'/, 1] or abort 'zoneName not found in infra/bin/idp.ts'
+digest = /\Asha256:[0-9a-f]{64}\z/
+
+if (cm = apps['cert-manager'])
+  v = cm.dig('spec', 'source', 'helm', 'valuesObject') || {}
+  {
+    'serviceAccount.create must be false (the bootstrap creates it, ADR-0037)' => v.dig('serviceAccount', 'create') == false,
+    "serviceAccount.name must be #{cm_sa} (the IAM role trusts only that name)" => v.dig('serviceAccount', 'name') == cm_sa,
+    "namespace must be #{cm_ns} (the IAM role trusts only that namespace)" => cm.dig('spec', 'destination', 'namespace') == cm_ns,
+    'webhook.securePort must not be 10250: on Fargate the kubelet owns that port on the pod address' =>
+      v.dig('webhook', 'securePort').is_a?(Integer) && v.dig('webhook', 'securePort') != 10_250,
+    'prometheus must be off: the EKS slice has no ServiceMonitor type' => v.dig('prometheus', 'enabled') == false,
+    'controller, webhook and cainjector images must each have a sha256 digest' =>
+      [v.dig('image', 'digest'), v.dig('webhook', 'image', 'digest'), v.dig('cainjector', 'image', 'digest')].all? { |d| d.to_s =~ digest },
+    'startupapicheck must be off, or its image needs a digest too' =>
+      v.dig('startupapicheck', 'enabled') == false || v.dig('startupapicheck', 'image', 'digest').to_s =~ digest,
+  }.each { |msg, ok| bad << "cert-manager: #{msg}" unless ok }
+else
+  bad << 'cert-manager: Application not found'
+end
+
+cm_boot_text = read.call('platform/eks/bootstrap/cert-manager-sa.yaml')
+cm_boot = YAML.load_stream(cm_boot_text).compact
+cm_boot_sa = cm_boot.find { |o| o['kind'] == 'ServiceAccount' } || {}
+bad << "cert-manager bootstrap: no Namespace #{cm_ns} (the ServiceAccount needs it before ArgoCD runs)" unless
+  cm_boot.any? { |o| o['kind'] == 'Namespace' && o.dig('metadata', 'name') == cm_ns }
+bad << "cert-manager bootstrap: ServiceAccount must be #{cm_ns}/#{cm_sa}" unless
+  cm_boot_sa.dig('metadata', 'name') == cm_sa && cm_boot_sa.dig('metadata', 'namespace') == cm_ns
+bad << 'cert-manager bootstrap: role-arn must be the placeholder, not a real ARN' unless
+  cm_boot_sa.dig('metadata', 'annotations', 'eks.amazonaws.com/role-arn') == '__CERT_MANAGER_ROLE_ARN__'
+bad << 'cert-manager bootstrap: contains something that looks like an AWS account id' if cm_boot_text =~ /\b\d{12}\b/
+
+if (iss_app = apps['cert-manager-issuers'])
+  path = iss_app.dig('spec', 'source', 'path')
+  bad << "cert-manager-issuers: reads #{path.inspect}, expected platform/cert-manager-eks" unless path == 'platform/cert-manager-eks'
+  issuers = docs_in.call('platform/cert-manager-eks').select { |o| o['kind'] == 'ClusterIssuer' }
+  want = {
+    'letsencrypt-staging' => 'https://acme-staging-v02.api.letsencrypt.org/directory',
+    'letsencrypt-prod' => 'https://acme-v02.api.letsencrypt.org/directory',
+  }
+  want.each do |name, server|
+    i = issuers.find { |o| o.dig('metadata', 'name') == name }
+    unless i
+      bad << "issuers: #{name} is missing"
+      next
+    end
+    acme = i.dig('spec', 'acme') || {}
+    solvers = acme['solvers'] || []
+    r53 = solvers.map { |x| x.dig('dns01', 'route53') }.compact
+    {
+      "server must be #{server}" => acme['server'] == server,
+      'must not contain an email address (keep personal data out of Git)' => !acme.key?('email') && i.to_s !~ /@[a-z0-9-]+\.[a-z]/i,
+      'must have exactly one solver, DNS-01 through Route53 (a wildcard cannot use HTTP-01)' => solvers.size == 1 && r53.size == 1,
+      'must not name a hosted zone id or a role (both change per session, ADR-0037)' =>
+        r53.none? { |x| x.key?('hostedZoneID') || x.key?('role') },
+      'must not contain access keys: credentials come from the ServiceAccount (IRSA)' =>
+        r53.none? { |x| x.keys.any? { |k| k =~ /accessKey|secretAccessKey/i } },
+      "solver must be limited to the zone #{zone} (the only zone the IAM role can write to)" =>
+        solvers.all? { |x| x.dig('selector', 'dnsZones') == [zone] },
+      'account key Secret must be named after the issuer (staging and prod must not share an account key)' =>
+        acme.dig('privateKeySecretRef', 'name') == "#{name}-account-key",
+    }.each { |msg, ok| bad << "issuers: #{name} #{msg}" unless ok }
+  end
+  extra = issuers.map { |o| o.dig('metadata', 'name') } - want.keys
+  bad << "issuers: unexpected ClusterIssuer(s) #{extra.join(', ')}" unless extra.empty?
+else
+  bad << 'cert-manager-issuers: Application not found'
+end
+
 if bad.empty?
   puts "eks-apps-test: OK (#{files.size} app(s), #{fargate.size} Fargate namespaces)"
 else

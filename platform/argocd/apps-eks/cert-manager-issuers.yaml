@@ -1,0 +1,42 @@
+---
+# The Let's Encrypt issuers. EKS ONLY (kind uses the self-signed issuer
+# in platform/cert-manager).
+#
+# A separate app from cert-manager itself because ClusterIssuer is a
+# type the cert-manager chart installs. In one app, the first sync would
+# fail on "no such kind". As two apps, this one retries until the type
+# exists.
+#
+# See: docs/adr/0017-cert-manager-issuer-strategy.md
+
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cert-manager-issuers
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+
+  source:
+    repoURL: https://github.com/kelechi-nwankpa/internal-developer-platform.git
+    targetRevision: HEAD
+    path: platform/cert-manager-eks
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: cert-manager
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 3m
+    syncOptions:
+      - ServerSideApply=true

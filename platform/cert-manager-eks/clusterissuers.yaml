@@ -1,0 +1,76 @@
+---
+# Let's Encrypt issuers for EKS (Phase 9, gap 4).
+#
+# HOW a certificate is issued (DNS-01):
+#   1. cert-manager asks Let's Encrypt for `*.idp.seniormankelz.dev`.
+#   2. Let's Encrypt answers with a random value.
+#   3. cert-manager writes it as a TXT record named
+#      `_acme-challenge.idp.seniormankelz.dev` in our Route53 zone.
+#   4. Let's Encrypt looks the record up from the public internet. Only
+#      the owner of the zone could have put it there.
+#   5. Let's Encrypt signs the certificate; cert-manager deletes the record.
+# A wildcard certificate can only be issued this way (not with HTTP-01).
+#
+# TWO issuers, same shape, different server:
+#   - letsencrypt-staging: certificates browsers do NOT trust, generous
+#     limits. Used first in a session to prove steps 1-5 work.
+#   - letsencrypt-prod: trusted certificates, strict limits (5 failed
+#     validations per hostname per hour; 50 certificates per domain per
+#     week). Switched to only after staging issued one.
+# The Certificate picks one by name (platform/gateway-eks, task 4c).
+#
+# WHAT IS NOT HERE, on purpose:
+#   - No `email`. It is optional, and Let's Encrypt stopped sending
+#     expiry emails in 2025. Keeps a personal address out of Git.
+#   - No `hostedZoneID`. cert-manager finds the zone by name. The id
+#     changes whenever the zone is recreated (ADR-0037).
+#   - No `role` and no access keys. cert-manager uses the credentials of
+#     its own ServiceAccount (IRSA, ADR-0038). cert-manager allows that
+#     for a ClusterIssuer by default; for a namespaced Issuer it does not.
+#
+# `selector.dnsZones` limits each issuer to names in our zone. A
+# Certificate for any other domain matches no solver and fails at once,
+# instead of trying a DNS write the IAM role would refuse.
+#
+# See: docs/adr/0017-cert-manager-issuer-strategy.md
+#      docs/adr/0038-cert-manager-role-limited-to-challenge-records.md
+
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-staging
+  labels:
+    cert-manager.io/issuer-type: acme-staging
+spec:
+  acme:
+    server: https://acme-staging-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      # The ACME account key. cert-manager creates it at first use; it
+      # lives only in the cluster and is gone with it.
+      name: letsencrypt-staging-account-key
+    solvers:
+      - dns01:
+          route53:
+            region: eu-west-1
+        selector:
+          dnsZones:
+            - idp.seniormankelz.dev
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-prod
+  labels:
+    cert-manager.io/issuer-type: acme-prod
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    privateKeySecretRef:
+      name: letsencrypt-prod-account-key
+    solvers:
+      - dns01:
+          route53:
+            region: eu-west-1
+        selector:
+          dnsZones:
+            - idp.seniormankelz.dev

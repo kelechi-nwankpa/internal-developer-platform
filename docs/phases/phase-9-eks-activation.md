@@ -634,7 +634,7 @@ comes first.
 | 1 | Network | No NAT, 9 Interface endpoints | One NAT Gateway, endpoints removed | **Done** (ADR-0035) |
 | 2 | Fargate profiles | `kube-system`, `default` | The eight namespaces of the slice, in three profiles | **Done** (ADR-0010 postscript) |
 | 3 | Load balancer | Host ports on kind | AWS Load Balancer Controller + IAM role | **Built, not yet run** (3a role, 3b install, 3c Gateway, 3d teardown test; ADR-0036/0037, ADR-0033 update) |
-| 4 | Certificates | Self-signed | Let's Encrypt, DNS-01 through Route53 | **In progress** (4a role built, ADR-0038; 4b install and issuers, 4c certificate, 4d fixed nameservers to do) |
+| 4 | Certificates | Self-signed | Let's Encrypt, DNS-01 through Route53 | **In progress** (4a role, 4b install and issuers built; ADR-0038, ADR-0017 update; 4c certificate, 4d fixed nameservers to do) |
 | 5 | DNS | In-memory provider | Route53 provider + IAM role | To do |
 | 6 | Crossplane | MinIO only | provider-aws, IAM limited to `idp-*` | To do |
 | 7 | Install path | One root app (kind) | A smaller root app for EKS | To do |
@@ -840,6 +840,29 @@ so Namecheap is set once. Four tasks: 4a role, 4b install and issuers,
   one exact string. Approved by the owner on 2026-11-27.
 - Not proven until the session: that Route53 accepts cert-manager's
   real requests under the two conditions.
+
+**4b — cert-manager and the issuers on EKS (built 2026-11-27).**
+
+- `platform/argocd/apps-eks/cert-manager.yaml`: same chart and version
+  as kind (v1.21.0), images pinned by digest. Four differences, each
+  with its reason in the file: the chart does not create the
+  controller's ServiceAccount; the webhook listens on 10260 (on Fargate
+  the kubelet owns 10250 on the pod's address); no Prometheus scraping;
+  no startup check Job.
+- `platform/cert-manager-eks/clusterissuers.yaml`: `letsencrypt-staging`
+  and `letsencrypt-prod`, DNS-01 through Route53, limited to our zone.
+  No email, no zone id, no role, no keys.
+- `platform/eks/bootstrap/cert-manager-sa.yaml`: Namespace and
+  ServiceAccount template with the placeholder
+  `__CERT_MANAGER_ROLE_ARN__` (ADR-0037).
+- `make eks-apps-test` covers all of it; 18 deliberate breakages each
+  fail. The chart was rendered with these values: three Deployments,
+  the controller runs as `cert-manager`, no ServiceAccount is created
+  for it. The issuers pass a server-side dry run against cert-manager
+  v1.21 on kind.
+- Not proven until the session: that the webhook answers on Fargate,
+  that the controller gets the role's credentials, and that Let's
+  Encrypt can see the challenge record (needs the delegation, 4d).
 
 ### Before the session
 

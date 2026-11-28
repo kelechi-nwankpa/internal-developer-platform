@@ -99,6 +99,24 @@ HashiCorp Vault as a private CA, cert-manager issues off Vault via the `Vault` i
 - **If LE rate limits become a real constraint.** Look at ZeroSSL, Buypass, or an internal CA for services that need churny cert regeneration.
 - **If we want scripted client trust for kind dev.** Swap SelfSigned for an internal CA (Option B) and script `security add-trusted-cert` on developer laptops. Not worth it today; useful the first time someone complains about the cert warning in a live demo.
 
+## Update 2026-11-27 — the EKS issuers, prepared (Phase 9, gap 4)
+
+What changed from the plan above:
+
+- **Separate files, not commented templates.** The two Let's Encrypt
+  issuers are real objects in `platform/cert-manager-eks/`, synced by
+  an EKS-only app. Uncommenting would have meant a commit in the middle
+  of a billed session, and kind would have received issuers it cannot
+  use. The templates are removed from `platform/cert-manager/`.
+- **No email, no zone id, no role in the issuer.** Email is optional and
+  stays out of Git. cert-manager finds the zone by name and uses its
+  ServiceAccount's own credentials
+  ([ADR-0037](0037-session-identities-enter-at-bootstrap.md),
+  [ADR-0038](0038-cert-manager-role-limited-to-challenge-records.md)).
+- **Webhook on port 10260.** On Fargate the kubelet owns 10250 on every
+  pod's address.
+- Still staging first, then production.
+
 ## Related decisions
 
 - [ADR-0009](0009-github-oidc-federation.md) — GitHub OIDC federation established the IRSA pattern we'll reuse for cert-manager's Route53 access on EKS.
