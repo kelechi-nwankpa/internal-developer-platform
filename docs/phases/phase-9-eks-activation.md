@@ -635,7 +635,7 @@ comes first.
 | 2 | Fargate profiles | `kube-system`, `default` | The eight namespaces of the slice, in three profiles | **Done** (ADR-0010 postscript) |
 | 3 | Load balancer | Host ports on kind | AWS Load Balancer Controller + IAM role | **Built, not yet run** (3a role, 3b install, 3c Gateway, 3d teardown test; ADR-0036/0037, ADR-0033 update) |
 | 4 | Certificates | Self-signed | Let's Encrypt, DNS-01 through Route53 | **In progress** (4a role, 4b install and issuers, 4c certificate built; 4d fixed nameservers built and rehearsed on AWS 2026-11-29; ADR-0038, ADR-0039, ADR-0017 update). Issuance itself waits for the session |
-| 5 | DNS | In-memory provider | Route53 provider + IAM role | To do |
+| 5 | DNS | In-memory provider | Route53 provider + IAM role | **In progress** (5a role built, ADR-0040; 5b app to do) |
 | 6 | Crossplane | MinIO only | provider-aws, IAM limited to `idp-*` | To do |
 | 7 | Install path | One root app (kind) | A smaller root app for EKS | To do |
 
@@ -913,6 +913,25 @@ so Namecheap is set once. Four tasks: 4a role, 4b install and issuers,
   created again: same four nameservers, answering publicly at once.
   Zone deleted after 9 minutes; audit clean. Expected cost $0; check
   the next bill for a delegation set line.
+
+#### Gap 5 — DNS records (in progress)
+
+**5a — IAM role for external-dns (built 2026-11-29, ADR-0040).**
+
+- Problem: on EKS external-dns writes real records into Route53. Its
+  documented policy allows any record in every zone of the account.
+- `infra/lib/external-dns-role.ts`: our zone only; record types A,
+  AAAA and TXT; names below the zone only, so the zone's NS and SOA
+  records are out of reach.
+- An explicit Deny on the certificate challenge names. Without it this
+  role could write the `_acme-challenge` TXT record and get a
+  certificate. A unit test checks the denied names equal the names
+  cert-manager's role may write.
+- One cdk-nag exception, `Resource::*` for read-only
+  `ListHostedZones` (approved by the owner 2026-11-29). Widening the
+  read statement to `hostedzone/*` on purpose fails `cdk synth`.
+- Not proven until the session: that Route53 accepts external-dns's
+  real requests under these conditions.
 
 ### Before the session
 

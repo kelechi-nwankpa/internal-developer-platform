@@ -18,6 +18,7 @@ import { KubectlV36Layer } from '@aws-cdk/lambda-layer-kubectl-v36';
 import { NagSuppressions } from 'cdk-nag';
 import { Construct } from 'constructs';
 import { CertManagerRole } from './cert-manager-role';
+import { ExternalDnsRole } from './external-dns-role';
 import { LoadBalancerControllerRole } from './load-balancer-controller-role';
 
 /**
@@ -213,6 +214,17 @@ export class ClusterStack extends Stack {
     });
 
     // ---------------------------------------------------------------
+    // IAM role for external-dns (ADR-0040): hostname records below the
+    // project's DNS zone, never certificate challenge records. A
+    // separate role from cert-manager's on purpose.
+    // ---------------------------------------------------------------
+    const externalDns = new ExternalDnsRole(this, 'ExternalDns', {
+      cluster: this.cluster,
+      hostedZone: props.hostedZone,
+      zoneName: props.zoneName,
+    });
+
+    // ---------------------------------------------------------------
     // Outputs — the two ARNs a human or a workflow needs to know.
     // ---------------------------------------------------------------
     new CfnOutput(this, 'ClusterName', {
@@ -249,6 +261,14 @@ export class ClusterStack extends Stack {
         'IAM role for cert-manager. Goes on its ServiceAccount as the ' +
         'eks.amazonaws.com/role-arn annotation.',
       exportName: `${this.stackName}-CertManagerRoleArn`,
+    });
+
+    new CfnOutput(this, 'ExternalDnsRoleArn', {
+      value: externalDns.role.roleArn,
+      description:
+        'IAM role for external-dns. Goes on its ServiceAccount as the ' +
+        'eks.amazonaws.com/role-arn annotation.',
+      exportName: `${this.stackName}-ExternalDnsRoleArn`,
     });
 
     // `ManagedPolicy` import kept for future IRSA binding examples; TS

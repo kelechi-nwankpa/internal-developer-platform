@@ -143,8 +143,9 @@ Proven by breaking it: `hostedzone/*` on this role fails `cdk synth`.
 - **The conditions block a real request.** Fall back to option B for
   the session and record why here.
 - **We move DNS off Route53.** Option E.
-- **external-dns gets its role (gap 5).** It needs A and CNAME records,
-  so it gets its own role; the two must never be merged.
+- **external-dns gets its role (gap 5).** Done in
+  [ADR-0040](0040-external-dns-role-limited-to-hostname-records.md): its
+  own role, and the two must never be merged.
 
 ## Related decisions
 
