@@ -72,6 +72,7 @@ If in doubt: write it. A cheap ADR is better than a lost rationale.
 | [0036](0036-trimmed-iam-policy-for-load-balancer-controller.md) | A trimmed IAM policy for the AWS Load Balancer Controller | Accepted | 2026-11-26 |
 | [0037](0037-session-identities-enter-at-bootstrap.md) | Per-session AWS identities enter the cluster at bootstrap, not through Git | Accepted | 2026-11-26 |
 | [0038](0038-cert-manager-role-limited-to-challenge-records.md) | cert-manager's IAM role may write certificate challenge records only | Accepted | 2026-11-27 |
+| [0039](0039-fixed-nameservers-via-reusable-delegation-set.md) | Fixed nameservers through a Route53 reusable delegation set | Accepted | 2026-11-29 |
 
 ## References
 

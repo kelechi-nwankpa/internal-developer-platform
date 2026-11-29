@@ -49,11 +49,13 @@ expect "enabled and disabled customer keys bill; pending-deletion and AWS-manage
 echo "CloudFormation stacks"
 STACKS='{"StackSummaries":[{"StackName":"CostStack","StackStatus":"CREATE_COMPLETE"},
   {"StackName":"CDKToolkit","StackStatus":"CREATE_COMPLETE"},
+  {"StackName":"DnsDelegationStack","StackStatus":"CREATE_COMPLETE"},
+  {"StackName":"DnsDelegationStackCopy","StackStatus":"CREATE_COMPLETE"},
   {"StackName":"VpcStack","StackStatus":"DELETE_FAILED"},
   {"StackName":"ClusterStack","StackStatus":"DELETE_COMPLETE"},
   {"StackName":"DnsStack","StackStatus":"DELETE_IN_PROGRESS"}]}'
-expect "DELETE_FAILED and in-progress are reported; DELETE_COMPLETE, CostStack, CDKToolkit are not" \
-  "VpcStack status=DELETE_FAILED"$'\n'"DnsStack status=DELETE_IN_PROGRESS" "$(f stacks "$STACKS")"
+expect "DELETE_FAILED, in-progress and a look-alike name are reported; DELETE_COMPLETE, CostStack, CDKToolkit, DnsDelegationStack are not" \
+  "DnsDelegationStackCopy status=CREATE_COMPLETE"$'\n'"VpcStack status=DELETE_FAILED"$'\n'"DnsStack status=DELETE_IN_PROGRESS" "$(f stacks "$STACKS")"
 expect "guardrail: CostStack healthy → armed" "armed" "$(findings guardrail <<<"$STACKS")"
 expect "guardrail: an update that failed and rolled back → still armed" "armed" \
   "$(findings guardrail <<<'{"StackSummaries":[{"StackName":"CostStack","StackStatus":"UPDATE_ROLLBACK_COMPLETE"}]}')"
@@ -82,6 +84,9 @@ expect "tag catch-all ignores CostStack and budgets, reports the rest" \
   "$(f tagged '{"ResourceTagMappingList":[{"ResourceARN":"arn:aws:cloudformation:eu-west-1:111122223333:stack/CostStack/abc"},{"ResourceARN":"arn:aws:budgets::111122223333:budget/idp-5usd-actual"},{"ResourceARN":"arn:aws:ec2:eu-west-1:111122223333:security-group/sg-1"}]}')"
 expect "the teardown timer's own resources (in CostStack) are kept, not reported" "" \
   "$(f tagged '{"ResourceTagMappingList":[{"ResourceARN":"arn:aws:lambda:eu-west-1:111122223333:function:CostStack-TeardownTimerFn-ABC"},{"ResourceARN":"arn:aws:sns:eu-west-1:111122223333:CostStack-TeardownTimerTopic-ABC"},{"ResourceARN":"arn:aws:logs:eu-west-1:111122223333:log-group:CostStack-TeardownTimerLogs-ABC"}]}')"
+expect "tag catch-all keeps the DnsDelegationStack stack, reports the DNS zone stack" \
+  "arn:aws:cloudformation:eu-west-1:111122223333:stack/DnsStack/def" \
+  "$(f tagged '{"ResourceTagMappingList":[{"ResourceARN":"arn:aws:cloudformation:eu-west-1:111122223333:stack/DnsDelegationStack/abc"},{"ResourceARN":"arn:aws:cloudformation:eu-west-1:111122223333:stack/DnsStack/def"}]}')"
 expect "CDK bootstrap bucket and repository are never reported" "" \
   "$(printf '%s\n' cdk-hnb659fds-assets-111122223333-eu-west-1 cdk-hnb659fds-container-assets-111122223333-eu-west-1 | drop_kept "")"
 expect "a name that merely starts with cdk- is still reported" "cdk-demo-bucket" "$(echo cdk-demo-bucket | drop_kept "")"

@@ -1,6 +1,8 @@
 # Runbook — Delegate the `idp` subdomain to Route53 at Namecheap
 
-Follow this once, after the first `cdk deploy DnsStack`. Also follow again after any redeploy that recreates the hosted zone (new NS records will be assigned).
+Follow this **once**. Since ADR-0039 the zone is created on four fixed nameservers (`DnsDelegationStack`), so a new zone gets the same four and Namecheap does not change again.
+
+**Order matters:** the zone must exist before its nameservers go into Namecheap, and the records are not removed between sessions. See Prevention.
 
 ## Symptom / trigger
 
@@ -23,6 +25,13 @@ dig NS idp.seniormankelz.dev +short
 # What does Route53 say the zone's nameservers are?
 aws cloudformation describe-stacks \
   --stack-name DnsStack \
+  --region eu-west-1 \
+  --query 'Stacks[0].Outputs[?OutputKey==`NameServers`].OutputValue' \
+  --output text
+
+# And the four fixed names? Must be the same four as the zone's.
+aws cloudformation describe-stacks \
+  --stack-name DnsDelegationStack \
   --region eu-west-1 \
   --query 'Stacks[0].Outputs[?OutputKey==`NameServers`].OutputValue' \
   --output text
@@ -62,6 +71,8 @@ Copy these — you'll paste each into Namecheap in Step 3.
 4. Scroll to the **Host Records** table.
 
 ### Step 3 — add four NS records for the `idp` label
+
+If four older NS records for `idp` are there (from an earlier zone), replace them in the same edit: remove the old four, add the new four, save once.
 
 For each of the 4 nameservers from Step 1:
 
@@ -106,12 +117,17 @@ If this runbook was triggered because delegation *broke*, capture in an incident
 
 ## Prevention
 
-- **Never `cdk destroy DnsStack` without first deleting the four NS records at Namecheap.** Doing so leaves a *lame delegation* — records pointing at nameservers that no longer exist. Symptom: `SERVFAIL` when resolving anything under the subdomain.
-- If you must re-deploy `DnsStack`, expect new nameservers. Repeat this runbook end-to-end.
+- **Add the NS records only after the zone exists** on those nameservers. Records for nameservers that never held our zone are unprotected: someone else could get a zone for our name onto one of them.
+- **Leave the NS records in place between sessions.** When a zone is deleted and its NS records stay, Route53 refuses to give those nameservers to a new zone with our name. Removing the records ends that protection. (Before ADR-0039 this runbook said the opposite.)
+- Between sessions the name does not resolve (`SERVFAIL`). That is expected: there is no zone.
+- **Never delete `DnsDelegationStack` while the NS records are at Namecheap.** Remove the records first. The stack has termination protection for this reason.
+- If a new zone ever comes back with different nameservers, the delegation set was not used. Stop and check `DnsStack` before touching Namecheap.
 - Consider adding a Namecheap DNS API integration in a future stack (Phase 10 stretch) so this becomes fully automated.
 
 ## References
 
 - [ADR-0012 — Subdomain delegation for idp.seniormankelz.dev](../adr/0012-subdomain-delegation-for-idp.md)
+- [ADR-0039 — Fixed nameservers through a reusable delegation set](../adr/0039-fixed-nameservers-via-reusable-delegation-set.md)
+- [AWS docs — Protection from dangling delegation records](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/protection-from-dangling-dns.html)
 - [`memory/dns-setup`](../../.claude/projects/-Users-kaycee-Project-internal-developer-platform/memory/dns_setup.md) — background context.
 - [AWS docs — Testing DNS with dig](https://docs.aws.amazon.com/Route53/latest/DeveloperGuide/dns-configuring.html)

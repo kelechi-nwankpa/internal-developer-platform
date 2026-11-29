@@ -17,7 +17,9 @@
 # could not look" must never read as "nothing there".
 #
 # Deliberately kept, never reported: the CDK bootstrap (CDKToolkit stack
-# and its cdk-* bucket/repository) and CostStack (budget alarms, free).
+# and its cdk-* bucket/repository), CostStack (budget alarms, free) and
+# DnsDelegationStack (four reserved nameserver names, no zone, no records;
+# ADR-0039, approved by the owner on 2026-11-29).
 # AUDIT_KEEP is an extra regular expression for things you keep on
 # purpose, for example a permanent hosted zone:
 #   AUDIT_KEEP='^seniormankelz\.dev\.' make aws-audit
@@ -41,7 +43,7 @@ RED=$'\033[1;31m'; GREEN=$'\033[1;32m'; YELLOW=$'\033[1;33m'; RESET=$'\033[0m'
 BILLS=0; LEFT=0; ERRORS=0
 
 # Names never reported. Anchored; matched against the first word of a finding.
-KEEP_BUILTIN='^(CDKToolkit|CostStack|cdk-[a-z0-9]+-(assets|container-assets)-.*)$'
+KEEP_BUILTIN='^(CDKToolkit|CostStack|DnsDelegationStack|cdk-[a-z0-9]+-(assets|container-assets)-.*)$'
 
 # ── Pure filters (unit-tested) ───────────────────────────────────────────
 # findings <check> : reads the AWS CLI's JSON on stdin, prints one line per
@@ -82,8 +84,9 @@ findings() {
     # Catch-all: anything still carrying the project tag. The tagging API
     # can list a resource for a while after it is deleted, so this is
     # only ever a warning. Budgets and everything CostStack owns (alarms,
-    # the teardown timer) are kept on purpose.
-    tagged)     prog='.ResourceTagMappingList[] | .ResourceARN | select(test("CostStack|:budgets:|:ce:") | not)' ;;
+    # the teardown timer) are kept on purpose, and so is the
+    # DnsDelegationStack stack itself.
+    tagged)     prog='.ResourceTagMappingList[] | .ResourceARN | select(test("CostStack|:stack/DnsDelegationStack/|:budgets:|:ce:") | not)' ;;
     *) echo "unknown check: $1" >&2; return 2 ;;
   esac
   jq -r "$prog"

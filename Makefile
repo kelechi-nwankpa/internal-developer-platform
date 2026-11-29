@@ -201,6 +201,7 @@ timer-test: ## unit-test the teardown timer's logic (no AWS calls)
 aws-nuke: ## destroy EVERYTHING including CostStack. Use only when tearing down for good
 	@printf "$(RED)==> This will destroy EVERY stack INCLUDING CostStack (guardrails).$(RESET)\n"
 	@printf "$(RED)    You will lose Budgets alarms and Cost Anomaly monitoring.$(RESET)\n"
+	@printf "$(RED)    DnsDelegationStack has termination protection and will stop this: remove the\n    NS records at Namecheap first, then lift the protection (ADR-0039).$(RESET)\n"
 	@printf "$(RED)    Continue? Type 'nuke' to confirm: $(RESET)"
 	@read confirm && [ "$$confirm" = "nuke" ] || { printf "$(RED)==> Aborted.$(RESET)\n"; exit 1; }
 	@cd $(CDK_DIR) && AWS_REGION=$(AWS_REGION) npx cdk destroy --all --force

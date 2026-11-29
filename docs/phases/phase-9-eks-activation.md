@@ -634,7 +634,7 @@ comes first.
 | 1 | Network | No NAT, 9 Interface endpoints | One NAT Gateway, endpoints removed | **Done** (ADR-0035) |
 | 2 | Fargate profiles | `kube-system`, `default` | The eight namespaces of the slice, in three profiles | **Done** (ADR-0010 postscript) |
 | 3 | Load balancer | Host ports on kind | AWS Load Balancer Controller + IAM role | **Built, not yet run** (3a role, 3b install, 3c Gateway, 3d teardown test; ADR-0036/0037, ADR-0033 update) |
-| 4 | Certificates | Self-signed | Let's Encrypt, DNS-01 through Route53 | **In progress** (4a role, 4b install and issuers, 4c certificate built; ADR-0038, ADR-0017 update; 4d fixed nameservers to do) |
+| 4 | Certificates | Self-signed | Let's Encrypt, DNS-01 through Route53 | **In progress** (4a role, 4b install and issuers, 4c certificate, 4d fixed nameservers built; ADR-0038, ADR-0039, ADR-0017 update; nameserver rehearsal to do) |
 | 5 | DNS | In-memory provider | Route53 provider + IAM role | To do |
 | 6 | Crossplane | MinIO only | provider-aws, IAM limited to `idp-*` | To do |
 | 7 | Install path | One root app (kind) | A smaller root app for EKS | To do |
@@ -891,6 +891,25 @@ so Namecheap is set once. Four tasks: 4a role, 4b install and issuers,
 - Not proven until the session: issuance itself, and that changing the
   issuer name makes cert-manager issue again without help.
 
+**4d — fixed nameservers (built 2026-11-29, ADR-0039).**
+
+- Problem: each new zone gets four random nameservers, so each session
+  would start with a Namecheap edit and a wait while the cluster bills.
+- `infra/lib/dns-delegation-stack.ts`: a stack with one reusable
+  delegation set (four reserved nameserver names) and nothing else.
+  `DnsStack` creates the zone on it. The zone is still deleted every
+  session; this stack is not.
+- It is absent from `WORKLOAD_STACKS` and the timer's groups (unit
+  tests pin both), has termination protection, and is in the audit's
+  keep-list by exact name (approved by the owner 2026-11-29).
+- Found on the way: the four Phase 1 NS records are still at
+  Namecheap. AWS documents that Route53 holds those nameservers for
+  our name while the records stay. The runbook's old advice (remove
+  the records before destroying the zone) was the wrong way round and
+  is rewritten: zone first, records after, and leave them.
+- Not proven: that the zone can be recreated on the set while the
+  records are in place. Needs a $0 rehearsal before the session.
+
 ### Before the session
 
 - ~~Raise the cap.~~ Done 2026-11-26: the owner set $40 (`BUDGET_CAP_USD`
@@ -899,10 +918,12 @@ so Namecheap is set once. Four tasks: 4a role, 4b install and issuers,
   (confirmed 2026-11-26).
 - Redeploy `CostStack` once: the teardown timer's stack groups changed
   (gap 4a). Free; needs the owner's yes.
-- Open design point: create the DNS zone ahead of the cluster, so the
-  Namecheap delegation can spread while nothing bills by the hour. The
-  timer counts from the oldest session stack, so the zone must not
-  start its clock.
+- Nameserver rehearsal (ADR-0039, about $0): deploy
+  `DnsDelegationStack` and `DnsStack`, replace the four NS records at
+  Namecheap once, destroy `DnsStack`, deploy it again, and check the
+  nameservers are the same four. Needs the owner's yes and the owner at
+  Namecheap. If the recreate is refused: fall back to new nameservers
+  per session.
 
 ### During the session
 

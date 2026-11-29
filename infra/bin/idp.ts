@@ -3,6 +3,7 @@ import { Aspects } from 'aws-cdk-lib';
 import { AwsSolutionsChecks } from 'cdk-nag';
 import { ClusterStack } from '../lib/cluster-stack';
 import { CostStack } from '../lib/cost-stack';
+import { DnsDelegationStack } from '../lib/dns-delegation-stack';
 import { DnsStack } from '../lib/dns-stack';
 import { IamStack } from '../lib/iam-stack';
 import { KmsStack } from '../lib/kms-stack';
@@ -77,10 +78,20 @@ new IamStack(app, 'IamStack', {
 // NS delegation happens post-deploy — see docs/runbooks/dns-delegation.md.
 // Defined before the cluster: cert-manager's role in ClusterStack names
 // this zone (ADR-0038).
+//
+// The zone is created on a reserved set of four nameservers that
+// survives teardown, so Namecheap is set once (ADR-0039). That stack is
+// deliberately absent from teardownStackGroups above and from
+// WORKLOAD_STACKS in the Makefile.
+const dnsDelegationStack = new DnsDelegationStack(app, 'DnsDelegationStack', {
+  env,
+});
+
 const zoneName = 'idp.seniormankelz.dev';
 const dnsStack = new DnsStack(app, 'DnsStack', {
   env,
   zoneName,
+  delegationSetId: dnsDelegationStack.delegationSetId,
 });
 
 // EKS control plane — Fargate-only (ADR-0010). Consumes the VPC, the

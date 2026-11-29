@@ -1,5 +1,5 @@
 import { CfnOutput, Fn, Stack, StackProps } from 'aws-cdk-lib';
-import { HostedZone } from 'aws-cdk-lib/aws-route53';
+import { CfnHostedZone, HostedZone } from 'aws-cdk-lib/aws-route53';
 import { Construct } from 'constructs';
 
 /**
@@ -13,6 +13,13 @@ export interface DnsStackProps extends StackProps {
    * records for `idp` at the apex. See docs/runbooks/dns-delegation.md.
    */
   readonly zoneName: string;
+
+  /**
+   * Id of a reusable delegation set (DnsDelegationStack, ADR-0039). The
+   * zone is created on that set's four nameservers, the same four every
+   * time. Left out, Route53 picks four at random for each new zone.
+   */
+  readonly delegationSetId?: string;
 }
 
 /**
@@ -41,6 +48,16 @@ export class DnsStack extends Stack {
         `Subdomain delegated from the apex at Namecheap. ` +
         `See docs/runbooks/dns-delegation.md.`,
     });
+
+    // The L2 HostedZone has no property for the delegation set, so it
+    // is set on the CloudFormation resource underneath. It can only be
+    // chosen when the zone is created: changing it replaces the zone.
+    if (props.delegationSetId) {
+      (this.hostedZone.node.defaultChild as CfnHostedZone).addPropertyOverride(
+        'DelegationSetId',
+        props.delegationSetId,
+      );
+    }
 
     // -----------------------------------------------------------------
     // Outputs — the values you actually need after `cdk deploy`.
