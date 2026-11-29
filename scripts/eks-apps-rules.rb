@@ -259,6 +259,56 @@ else
   bad << "certificate: expected one Certificate in platform/gateway and one in platform/gateway-eks (found #{kind_certs.size} and #{eks_certs.size})"
 end
 
+# --- external-dns on EKS -------------------------------------------------
+# Its settings must stay inside what its IAM role allows (ADR-0040);
+# anything outside is an "access denied" in a billed session.
+ed_ts = read.call('infra/lib/external-dns-role.ts')
+ed_ns = ed_ts[/EXTERNAL_DNS_NAMESPACE = '([^']+)'/, 1] or abort 'EXTERNAL_DNS_NAMESPACE not found'
+ed_sa = ed_ts[/EXTERNAL_DNS_SERVICE_ACCOUNT = '([^']+)'/, 1] or abort 'EXTERNAL_DNS_SERVICE_ACCOUNT not found'
+ed_types = (ed_ts[/EXTERNAL_DNS_RECORD_TYPES = \[([^\]]+)\]/, 1] or abort 'EXTERNAL_DNS_RECORD_TYPES not found').scan(/'([A-Z]+)'/).flatten
+kind_ed = YAML.safe_load(read.call('platform/argocd/apps/external-dns.yaml'))
+kind_owner = kind_ed.dig('spec', 'source', 'helm', 'valuesObject', 'txtOwnerId')
+
+if (ed = apps['external-dns'])
+  v = ed.dig('spec', 'source', 'helm', 'valuesObject') || {}
+  args = v['extraArgs'].is_a?(Array) ? v['extraArgs'] : []
+  env = (v['env'] || []).to_h { |e| [e['name'], e['value']] }
+  # TXT is written by the registry itself and is never a "managed" type.
+  managed = v['managedRecordTypes'] || []
+  {
+    'provider.name must be aws (inmemory would publish nothing)' => v.dig('provider', 'name') == 'aws',
+    'serviceAccount.create must be false (the bootstrap creates it, ADR-0037)' => v.dig('serviceAccount', 'create') == false,
+    "serviceAccount.name must be #{ed_sa} (the IAM role trusts only that name)" => v.dig('serviceAccount', 'name') == ed_sa,
+    "namespace must be #{ed_ns} (the IAM role trusts only that namespace)" => ed.dig('spec', 'destination', 'namespace') == ed_ns,
+    "domainFilters must be exactly #{zone} (the only zone the IAM role can write to)" => v['domainFilters'] == [zone],
+    '--aws-zone-type=public must be set (the account is shared; never pick a private zone)' => args.include?('--aws-zone-type=public'),
+    'a region must be set in env: Fargate has no metadata service to read it from' =>
+      [env['AWS_DEFAULT_REGION'], env['AWS_REGION']].compact.any? { |r| r =~ /\A[a-z]{2}-[a-z]+-\d\z/ },
+    'registry must be txt (else it cannot tell its own records from others)' => v['registry'] == 'txt',
+    'txtOwnerId must be set and differ from the kind instance' => !v['txtOwnerId'].to_s.empty? && v['txtOwnerId'] != kind_owner,
+    "txtPrefix/txtSuffix must not contain #{acme_label} (the IAM role denies those names)" =>
+      [v['txtPrefix'], v['txtSuffix']].none? { |x| x.to_s.include?(acme_label) },
+    "managedRecordTypes must stay within #{(ed_types - ['TXT']).join(', ')} (the IAM role allows no other type)" =>
+      (managed - (ed_types - ['TXT'])).empty? && args.none? { |a| a.start_with?('--managed-record-types') },
+    'the image tag must be set, with a sha256 digest' => v.dig('image', 'tag').to_s =~ /@sha256:[0-9a-f]{64}\z/,
+    'serviceMonitor must be off: the EKS slice has no ServiceMonitor type' => v.dig('serviceMonitor', 'enabled') == false,
+    'must not contain access keys: credentials come from the ServiceAccount (IRSA)' => v.to_s !~ /ACCESS_KEY|secretKey|accessKey/i,
+  }.each { |msg, ok| bad << "external-dns: #{msg}" unless ok }
+else
+  bad << 'external-dns: Application not found'
+end
+
+ed_boot_text = read.call('platform/eks/bootstrap/external-dns-sa.yaml')
+ed_boot = YAML.load_stream(ed_boot_text).compact
+ed_boot_sa = ed_boot.find { |o| o['kind'] == 'ServiceAccount' } || {}
+bad << "external-dns bootstrap: no Namespace #{ed_ns} (the ServiceAccount needs it before ArgoCD runs)" unless
+  ed_boot.any? { |o| o['kind'] == 'Namespace' && o.dig('metadata', 'name') == ed_ns }
+bad << "external-dns bootstrap: ServiceAccount must be #{ed_ns}/#{ed_sa}" unless
+  ed_boot_sa.dig('metadata', 'name') == ed_sa && ed_boot_sa.dig('metadata', 'namespace') == ed_ns
+bad << 'external-dns bootstrap: role-arn must be the placeholder, not a real ARN' unless
+  ed_boot_sa.dig('metadata', 'annotations', 'eks.amazonaws.com/role-arn') == '__EXTERNAL_DNS_ROLE_ARN__'
+bad << 'external-dns bootstrap: contains something that looks like an AWS account id' if ed_boot_text =~ /\b\d{12}\b/
+
 if bad.empty?
   puts "eks-apps-test: OK (#{files.size} app(s), #{fargate.size} Fargate namespaces)"
 else

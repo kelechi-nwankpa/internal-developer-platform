@@ -1,0 +1,32 @@
+---
+# Namespace and ServiceAccount for external-dns. EKS ONLY.
+#
+# NOT synced by ArgoCD. The session bootstrap applies it once, after
+# replacing __EXTERNAL_DNS_ROLE_ARN__ with the ClusterStack output
+# `ExternalDnsRoleArn` (ADR-0037).
+#
+# The Namespace is here because the ServiceAccount needs it to exist
+# before ArgoCD installs external-dns. ArgoCD's CreateNamespace then
+# finds it already there, which is fine.
+#
+# The name and namespace are fixed by the IAM role's trust policy
+# (infra/lib/external-dns-role.ts). Change one, change both;
+# `make eks-apps-test` fails if they differ.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: external-dns
+  labels:
+    app.kubernetes.io/managed-by: eks-bootstrap
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: external-dns
+  namespace: external-dns
+  labels:
+    app.kubernetes.io/name: external-dns
+    app.kubernetes.io/managed-by: eks-bootstrap
+  annotations:
+    # EKS swaps this ServiceAccount's token for the role's credentials.
+    eks.amazonaws.com/role-arn: __EXTERNAL_DNS_ROLE_ARN__

@@ -43,14 +43,8 @@ spec:
           # effects. Great for demonstrating the reconciliation loop on
           # kind where no real DNS provider is reachable.
           #
-          # For EKS (Phase 9), swap to:
-          #   name: aws
-          # Plus:
-          #   - Set env AWS_REGION via `env: [...]` or `extraEnvVars`
-          #   - Annotate the SA with an IRSA role ARN (serviceAccount.annotations)
-          #   - Grant the role route53:ChangeResourceRecordSets on the
-          #     idp.seniormankelz.dev hosted zone
-          #   - Set domainFilters to lock ExternalDNS to that zone
+          # EKS uses the `aws` provider. That install is its own file:
+          # platform/argocd/apps-eks/external-dns.yaml (ADR-0040).
           name: inmemory
 
         # ─────────────────────────────────────────────────────────────

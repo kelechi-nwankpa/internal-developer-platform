@@ -1,0 +1,119 @@
+---
+# external-dns on EKS. EKS ONLY: the kind cluster uses
+# platform/argocd/apps/external-dns.yaml and never reads this folder.
+#
+# Same chart and version as kind. On kind external-dns only logs what it
+# would do (in-memory provider, ADR-0021). Here it writes real records
+# into the project's Route53 zone: `<service>.idp.seniormankelz.dev`
+# pointing at the load balancer.
+#
+# What differs from kind, and why:
+#
+#   1. Provider `aws` (Route53) instead of `inmemory`.
+#   2. The chart does not create the ServiceAccount. The session
+#      bootstrap does, with the IAM role on it (ADR-0037,
+#      platform/eks/bootstrap/external-dns-sa.yaml). That role may write
+#      A, AAAA and TXT records below our zone and nothing else
+#      (ADR-0040).
+#   3. Only public zones are considered (`--aws-zone-type=public`). The
+#      account is shared with other projects; a private zone with a
+#      matching name must never be picked.
+#   4. One source, `gateway-httproute`. The kind app also watches
+#      Services; on EKS every hostname comes from a route on the shared
+#      Gateway, so there is nothing else to watch.
+#   5. Its own owner id (`idp-eks`). external-dns only changes records
+#      whose TXT note carries its owner id, so the kind instance and
+#      this one could never fight over a record.
+#   6. No Prometheus scraping. The EKS slice runs no Prometheus, and a
+#      ServiceMonitor without its CRD fails the sync.
+#
+# Everything here must stay inside the IAM role (ADR-0040): no record
+# types beyond A, AAAA and TXT, and no TXT prefix starting with
+# `_acme-challenge`. `make eks-apps-test` checks both.
+#
+# The image is pinned by digest (CLAUDE.md: no floating tags). The
+# digest is that of the v0.21.0 tag on registry.k8s.io, read on
+# 2026-11-29. Update it together with targetRevision.
+#
+# See: docs/adr/0021-external-dns-install-and-provider-strategy.md
+#      docs/adr/0040-external-dns-role-limited-to-hostname-records.md
+
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: external-dns
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+
+  source:
+    repoURL: https://kubernetes-sigs.github.io/external-dns/
+    chart: external-dns
+    targetRevision: 1.21.1
+    helm:
+      valuesObject:
+        image:
+          tag: v0.21.0@sha256:f53faaf71cb270d1ca9dce6ea0c94bfebf1a18696263487f0fbc74b9bf2bd7ff
+
+        provider:
+          name: aws
+
+        # Route53 is a global service, but the AWS SDK still needs a
+        # region to ask for credentials. Fargate has no metadata service
+        # to read one from.
+        env:
+          - name: AWS_DEFAULT_REGION
+            value: eu-west-1
+
+        # The name is fixed by the IAM role's trust policy
+        # (infra/lib/external-dns-role.ts). `make eks-apps-test` fails
+        # if they differ.
+        serviceAccount:
+          create: false
+          name: external-dns
+
+        sources:
+          - gateway-httproute
+
+        # Only names in this zone are ever published. The IAM role
+        # enforces the same limit from the AWS side; this keeps
+        # external-dns from even trying anything else.
+        domainFilters:
+          - idp.seniormankelz.dev
+
+        extraArgs:
+          - --aws-zone-type=public
+
+        # A route removed from Git means its record is removed too.
+        # Safe because of the TXT registry below: external-dns deletes
+        # only records it created itself.
+        policy: sync
+        registry: txt
+        txtOwnerId: idp-eks
+
+        logLevel: info
+
+        serviceMonitor:
+          enabled: false
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: external-dns
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    # Fargate pods take about a minute to start; retry instead of
+    # ordering with sync waves (same as the load balancer controller).
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 3m
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true

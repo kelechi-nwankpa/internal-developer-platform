@@ -635,7 +635,7 @@ comes first.
 | 2 | Fargate profiles | `kube-system`, `default` | The eight namespaces of the slice, in three profiles | **Done** (ADR-0010 postscript) |
 | 3 | Load balancer | Host ports on kind | AWS Load Balancer Controller + IAM role | **Built, not yet run** (3a role, 3b install, 3c Gateway, 3d teardown test; ADR-0036/0037, ADR-0033 update) |
 | 4 | Certificates | Self-signed | Let's Encrypt, DNS-01 through Route53 | **In progress** (4a role, 4b install and issuers, 4c certificate built; 4d fixed nameservers built and rehearsed on AWS 2026-11-29; ADR-0038, ADR-0039, ADR-0017 update). Issuance itself waits for the session |
-| 5 | DNS | In-memory provider | Route53 provider + IAM role | **In progress** (5a role built, ADR-0040; 5b app to do) |
+| 5 | DNS | In-memory provider | Route53 provider + IAM role | **Built** (5a role, ADR-0040; 5b app and bootstrap ServiceAccount). The first real record waits for the session |
 | 6 | Crossplane | MinIO only | provider-aws, IAM limited to `idp-*` | To do |
 | 7 | Install path | One root app (kind) | A smaller root app for EKS | To do |
 
@@ -914,7 +914,7 @@ so Namecheap is set once. Four tasks: 4a role, 4b install and issuers,
   Zone deleted after 9 minutes; audit clean. Expected cost $0; check
   the next bill for a delegation set line.
 
-#### Gap 5 — DNS records (in progress)
+#### Gap 5 — DNS records (built)
 
 **5a — IAM role for external-dns (built 2026-11-29, ADR-0040).**
 
@@ -932,6 +932,29 @@ so Namecheap is set once. Four tasks: 4a role, 4b install and issuers,
   read statement to `hostedzone/*` on purpose fails `cdk synth`.
 - Not proven until the session: that Route53 accepts external-dns's
   real requests under these conditions.
+
+**5b — external-dns on EKS (built 2026-11-29).**
+
+- `platform/argocd/apps-eks/external-dns.yaml`: same chart and version
+  as kind, with the `aws` provider. The image is pinned by digest.
+- Limits set in the app, each matching the IAM role: only our zone
+  (`domainFilters`), only public zones, one source
+  (`gateway-httproute`), its own owner id (`idp-eks`) so it only
+  changes records it created.
+- `platform/eks/bootstrap/external-dns-sa.yaml`: namespace and
+  ServiceAccount with a placeholder for the role ARN (ADR-0037).
+- `make eks-apps-test` now checks the app against the role: names,
+  zone, record types, TXT prefix, digest, no ServiceMonitor. Eleven
+  deliberate mistakes were each caught.
+- The chart was rendered with these values: one Deployment, no
+  ServiceAccount, the expected arguments.
+- The teardown already deletes whatever records are left in the zone,
+  alias records included (it sends back the record exactly as listed).
+- Open for gap 7: the EKS slice has no route with a hostname yet, so
+  external-dns has nothing to publish until the session's first
+  service is deployed.
+- Not proven until the session: credentials through the
+  ServiceAccount, and the first record appearing in Route53.
 
 ### Before the session
 
