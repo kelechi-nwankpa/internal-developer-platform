@@ -1,6 +1,6 @@
 # 0039 — Fixed nameservers through a Route53 reusable delegation set
 
-- **Status:** Accepted (the recreate step is not yet proven; see Consequences)
+- **Status:** Accepted (recreate proven by rehearsal on 2026-11-29)
 - **Date:** 2026-11-29
 - **Deciders:** project owner
 - **Consulted:** —
@@ -124,18 +124,25 @@ session stack.
   audit on purpose. It is the second exception after `CostStack`.
 - **Negative:** `make aws-nuke` stops at this stack (termination
   protection). That is intended; rule 4 comes first.
-- **Not proven:** that our account can recreate the zone on the set
-  while the NS records are in place. To be settled by a rehearsal
-  before the billed session: deploy the set and the zone, set
-  Namecheap, delete the zone, create it again, compare nameservers. A
-  zone deleted within 12 hours is not charged, so the rehearsal should
-  cost $0.
+- **Proven by rehearsal, 2026-11-29:** the set and the zone were
+  deployed, the owner replaced the four Phase 1 NS records at Namecheap
+  with the set's four, the zone was deleted (the nameservers then
+  answered `REFUSED`), and the zone was created again. It came back on
+  the same four nameservers and answered through a public resolver at
+  once. So our account can recreate the zone on its own set while the
+  NS records are in place. The zone lived 9 minutes in total (16:03 to
+  16:12 UTC) and was deleted; a zone deleted within 12 hours is not
+  charged. `make aws-audit` afterwards: clean, with the delegation
+  stack kept.
+- **Still not proven:** that nobody else can get a zone for our name
+  onto one of these nameservers between sessions. We rely on AWS's
+  documented hold for that and cannot test it from our own account.
 - **Not confirmed:** that a delegation set is free. The pricing page
   does not list it. Check the bill after the rehearsal.
 
 ## When to revisit
 
-- **The recreate is refused.** Fall back to option B, delete
+- **A later recreate is refused.** Fall back to option B, delete
   `DnsDelegationStack`, take it out of the audit's keep-list, and
   record it here.
 - **The delegation set shows up on a bill.** Compare with option A.

@@ -634,7 +634,7 @@ comes first.
 | 1 | Network | No NAT, 9 Interface endpoints | One NAT Gateway, endpoints removed | **Done** (ADR-0035) |
 | 2 | Fargate profiles | `kube-system`, `default` | The eight namespaces of the slice, in three profiles | **Done** (ADR-0010 postscript) |
 | 3 | Load balancer | Host ports on kind | AWS Load Balancer Controller + IAM role | **Built, not yet run** (3a role, 3b install, 3c Gateway, 3d teardown test; ADR-0036/0037, ADR-0033 update) |
-| 4 | Certificates | Self-signed | Let's Encrypt, DNS-01 through Route53 | **In progress** (4a role, 4b install and issuers, 4c certificate, 4d fixed nameservers built; ADR-0038, ADR-0039, ADR-0017 update; nameserver rehearsal to do) |
+| 4 | Certificates | Self-signed | Let's Encrypt, DNS-01 through Route53 | **In progress** (4a role, 4b install and issuers, 4c certificate built; 4d fixed nameservers built and rehearsed on AWS 2026-11-29; ADR-0038, ADR-0039, ADR-0017 update). Issuance itself waits for the session |
 | 5 | DNS | In-memory provider | Route53 provider + IAM role | To do |
 | 6 | Crossplane | MinIO only | provider-aws, IAM limited to `idp-*` | To do |
 | 7 | Install path | One root app (kind) | A smaller root app for EKS | To do |
@@ -907,8 +907,12 @@ so Namecheap is set once. Four tasks: 4a role, 4b install and issuers,
   our name while the records stay. The runbook's old advice (remove
   the records before destroying the zone) was the wrong way round and
   is rewritten: zone first, records after, and leave them.
-- Not proven: that the zone can be recreated on the set while the
-  records are in place. Needs a $0 rehearsal before the session.
+- Rehearsed on AWS 2026-11-29 (the owner said yes): set and zone
+  deployed, the owner swapped the four NS records at Namecheap (live
+  on Namecheap's servers within 15 seconds), zone deleted, zone
+  created again: same four nameservers, answering publicly at once.
+  Zone deleted after 9 minutes; audit clean. Expected cost $0; check
+  the next bill for a delegation set line.
 
 ### Before the session
 
@@ -918,12 +922,8 @@ so Namecheap is set once. Four tasks: 4a role, 4b install and issuers,
   (confirmed 2026-11-26).
 - Redeploy `CostStack` once: the teardown timer's stack groups changed
   (gap 4a). Free; needs the owner's yes.
-- Nameserver rehearsal (ADR-0039, about $0): deploy
-  `DnsDelegationStack` and `DnsStack`, replace the four NS records at
-  Namecheap once, destroy `DnsStack`, deploy it again, and check the
-  nameservers are the same four. Needs the owner's yes and the owner at
-  Namecheap. If the recreate is refused: fall back to new nameservers
-  per session.
+- ~~Nameserver rehearsal.~~ Done 2026-11-29 (ADR-0039). Namecheap now
+  holds the four fixed nameservers; do not remove them.
 
 ### During the session
 
