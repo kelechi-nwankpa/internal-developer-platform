@@ -110,11 +110,16 @@ spec:
             {{- $uid := $xr.metadata.uid | default "" -}}
             {{- if lt (len $uid) 6 }}{{ fail "XObjectBucket has no metadata.uid; cannot derive a stable bucket name" }}{{ end -}}
             {{- $suffix := substr 0 6 ($uid | replace "-" "") | lower -}}
-            {{- /* 52 + 1 + 6 = 59 <= 63 (S3 limit); "idp-" + 59 = 63 <= 64 (IAM limit). */ -}}
-            {{- $bucketName := printf "%s-%s" ($name | trunc 52 | trimSuffix "-") $suffix -}}
-            {{- /* The "idp-" prefix lets the provider's own IAM permissions be
-                scoped to role/idp-* and policy/idp-* instead of "*". */ -}}
-            {{- $iamName := printf "idp-%s" $bucketName -}}
+            {{- /*
+                Everything this Composition creates in AWS is named
+                "idp-...": the bucket, the policy and the role. The
+                Crossplane providers' own IAM roles are limited to those
+                names (ADR-0041), so a name without the prefix is refused
+                by AWS. 4 + 52 + 1 + 6 = 63: the S3 limit, and under the
+                IAM limit of 64.
+            */ -}}
+            {{- $bucketName := printf "idp-%s-%s" ($name | trunc 52 | trimSuffix "-") $suffix -}}
+            {{- $iamName := $bucketName -}}
 
             {{- /*
                 WHO may assume the role: one ServiceAccount in the claim's
@@ -142,6 +147,14 @@ spec:
               {{- if not (regexMatch "^arn:aws:iam::[0-9]{12}:oidc-provider/[a-zA-Z0-9./_-]+$" $oidcArn) }}{{ fail "EnvironmentConfig idp-cluster: data.oidcProviderArn is missing or not an IAM OIDC provider ARN" }}{{ end -}}
             {{- end -}}
             {{- $issuer := regexReplaceAll "^.*:oidc-provider/" $oidcArn "" }}
+            {{- /*
+                The permissions boundary every role must carry (ADR-0041).
+                It lives in the same account as the OIDC provider, so the
+                account id is taken from that ARN. The name is fixed by
+                the CDK code (infra/lib/crossplane-roles.ts).
+            */ -}}
+            {{- $account := regexReplaceAll "^arn:aws:iam::([0-9]{12}):.*$" $oidcArn "${1}" }}
+            {{- $boundaryArn := printf "arn:aws:iam::%s:policy/workload-boundary-idp" $account }}
             apiVersion: meta.gotemplating.fn.crossplane.io/v1alpha1
             kind: ExtraResources
             requirements:
@@ -294,6 +307,12 @@ spec:
             #   :aud  pins the token's audience to STS, so a token minted
             #         for some other audience cannot be replayed here.
             # StringEquals (not StringLike): no wildcards to get wrong.
+            #
+            # permissionsBoundary: a ceiling on what this role can ever
+            # do, whatever policy is attached to it later: S3 on idp-
+            # buckets and nothing else. The provider's own IAM role may
+            # only create roles that carry it (ADR-0041), so even a
+            # tampered Composition cannot mint an administrator.
             # ─────────────────────────────────────────────
             apiVersion: iam.aws.upbound.io/v1beta1
             kind: Role
@@ -305,6 +324,7 @@ spec:
             spec:
               forProvider:
                 description: IRSA role for {{ $claimNs }}/{{ $sa }} on bucket {{ $bucketName }}
+                permissionsBoundary: {{ $boundaryArn }}
                 assumeRolePolicy: |
                   {
                     "Version": "2012-10-17",

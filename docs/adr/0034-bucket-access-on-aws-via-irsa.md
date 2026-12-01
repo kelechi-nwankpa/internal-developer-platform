@@ -91,6 +91,9 @@ RolePolicyAttachment and publishes `BUCKET_NAME`, `AWS_REGION`,
   and the policy is attached.
 - **Names:** IAM names start with `idp-`, so the Crossplane provider's
   own IAM rights can be limited to `role/idp-*` and `policy/idp-*`.
+  (Since [ADR-0041](0041-crossplane-aws-limited-by-name-prefix-and-boundary.md)
+  bucket names carry the prefix too, and every role a permissions
+  boundary.)
 
 Why the Secret and not the usual ServiceAccount annotation
 (`eks.amazonaws.com/role-arn`): the annotation would put a role ARN in

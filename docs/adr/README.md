@@ -74,6 +74,7 @@ If in doubt: write it. A cheap ADR is better than a lost rationale.
 | [0038](0038-cert-manager-role-limited-to-challenge-records.md) | cert-manager's IAM role may write certificate challenge records only | Accepted | 2026-11-27 |
 | [0039](0039-fixed-nameservers-via-reusable-delegation-set.md) | Fixed nameservers through a Route53 reusable delegation set | Accepted | 2026-11-29 |
 | [0040](0040-external-dns-role-limited-to-hostname-records.md) | external-dns's IAM role may write hostname records only | Accepted | 2026-11-29 |
+| [0041](0041-crossplane-aws-limited-by-name-prefix-and-boundary.md) | Crossplane on AWS is limited by a name prefix and a permissions boundary | Accepted | 2026-11-29 |
 
 ## References
 

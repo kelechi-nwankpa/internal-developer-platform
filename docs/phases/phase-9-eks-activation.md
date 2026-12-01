@@ -636,7 +636,7 @@ comes first.
 | 3 | Load balancer | Host ports on kind | AWS Load Balancer Controller + IAM role | **Built, not yet run** (3a role, 3b install, 3c Gateway, 3d teardown test; ADR-0036/0037, ADR-0033 update) |
 | 4 | Certificates | Self-signed | Let's Encrypt, DNS-01 through Route53 | **In progress** (4a role, 4b install and issuers, 4c certificate built; 4d fixed nameservers built and rehearsed on AWS 2026-11-29; ADR-0038, ADR-0039, ADR-0017 update). Issuance itself waits for the session |
 | 5 | DNS | In-memory provider | Route53 provider + IAM role | **Built** (5a role, ADR-0040; 5b app and bootstrap ServiceAccount). The first real record waits for the session |
-| 6 | Crossplane | MinIO only | provider-aws, IAM limited to `idp-*` | To do |
+| 6 | Crossplane | MinIO only | provider-aws, IAM limited to `idp-*` | **In progress** (6a Composition: `idp-` names and a permissions boundary, ADR-0041; 6b roles and 6c install to do) |
 | 7 | Install path | One root app (kind) | A smaller root app for EKS | To do |
 
 Then: a session runbook with every command, its expected output and the
@@ -955,6 +955,27 @@ so Namecheap is set once. Four tasks: 4a role, 4b install and issuers,
   service is deployed.
 - Not proven until the session: credentials through the
   ServiceAccount, and the first record appearing in Route53.
+
+#### Gap 6 — Crossplane on AWS (in progress)
+
+Three tasks: 6a what the Composition creates, 6b the providers' IAM
+roles and the boundary (CDK), 6c the providers' install on EKS.
+
+**6a — names and boundary in the S3 Composition (built 2026-11-29,
+ADR-0041).**
+
+- Problem: the providers need `iam:CreateRole`. A name prefix alone
+  does not stop them from creating a role that can do everything.
+- Buckets are now named `idp-…` like the roles and policies, so the
+  providers' S3 rights can be limited by name too.
+- Every role carries a permissions boundary
+  (`workload-boundary-idp`): a ceiling of bucket access, whatever
+  is attached later. Its account id comes from the OIDC provider ARN
+  the Composition already reads.
+- `make composition-test` checks the prefix on all three names and
+  the boundary on every role. Removing either on purpose fails it.
+- Open for 6b: AWS will not delete a boundary policy while a role
+  uses it, so a leftover role must not be able to block the timer.
 
 ### Before the session
 

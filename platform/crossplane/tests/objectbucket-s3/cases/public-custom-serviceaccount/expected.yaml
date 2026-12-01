@@ -22,8 +22,8 @@ spec:
       kind: Bucket
       name: platform-hello-x7k2p
 status:
-  bucketArn: arn:aws:s3:::platform-hello-x7k2p-3f9a1c
-  bucketName: platform-hello-x7k2p-3f9a1c
+  bucketArn: arn:aws:s3:::idp-platform-hello-x7k2p-3f9a1c
+  bucketName: idp-platform-hello-x7k2p-3f9a1c
   conditions:
   - lastTransitionTime: "2024-01-01T00:00:00Z"
     reason: WatchCircuitClosed
@@ -59,7 +59,7 @@ metadata:
     uid: 3f9a1c2e-7b4d-4e8a-9c1f-5d6e7f8a9b0c
 spec:
   forProvider:
-    description: Read/write on bucket platform-hello-x7k2p-3f9a1c for platform-hello/hello-worker
+    description: Read/write on bucket idp-platform-hello-x7k2p-3f9a1c for platform-hello/hello-worker
     policy: |
       {
         "Version": "2012-10-17",
@@ -68,13 +68,13 @@ spec:
             "Sid": "ListThisBucket",
             "Effect": "Allow",
             "Action": ["s3:ListBucket", "s3:GetBucketLocation"],
-            "Resource": "arn:aws:s3:::platform-hello-x7k2p-3f9a1c"
+            "Resource": "arn:aws:s3:::idp-platform-hello-x7k2p-3f9a1c"
           },
           {
             "Sid": "ReadWriteObjects",
             "Effect": "Allow",
             "Action": ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"],
-            "Resource": "arn:aws:s3:::platform-hello-x7k2p-3f9a1c/*"
+            "Resource": "arn:aws:s3:::idp-platform-hello-x7k2p-3f9a1c/*"
           }
         ]
       }
@@ -89,7 +89,7 @@ kind: Bucket
 metadata:
   annotations:
     crossplane.io/composition-resource-name: bucket
-    crossplane.io/external-name: platform-hello-x7k2p-3f9a1c
+    crossplane.io/external-name: idp-platform-hello-x7k2p-3f9a1c
   labels:
     crossplane.io/claim-name: platform-hello
     crossplane.io/claim-namespace: platform-hello
@@ -148,7 +148,8 @@ spec:
           }
         ]
       }
-    description: IRSA role for platform-hello/hello-worker on bucket platform-hello-x7k2p-3f9a1c
+    description: IRSA role for platform-hello/hello-worker on bucket idp-platform-hello-x7k2p-3f9a1c
+    permissionsBoundary: arn:aws:iam::111122223333:policy/workload-boundary-idp
     tags:
       Project: idp
       idp/claim: platform-hello/platform-hello

@@ -12,10 +12,26 @@
 require 'yaml'
 require 'json'
 
+# The Crossplane providers' own IAM roles can only touch names with this
+# prefix, and only create roles carrying this boundary (ADR-0041).
+PREFIX = 'idp-'
+BOUNDARY = 'workload-boundary-idp'
+
 bad = []
 YAML.load_stream(File.read(ARGV.fetch(0))) do |d|
-  next unless d.is_a?(Hash) && d['apiVersion'].to_s.start_with?('iam.aws.upbound.io/')
+  next unless d.is_a?(Hash)
 
+  ext = d.dig('metadata', 'annotations', 'crossplane.io/external-name').to_s
+  if d['apiVersion'].to_s.start_with?('s3.aws.upbound.io/') && d['kind'] == 'Bucket'
+    bad << "Bucket: name #{ext.inspect} does not start with #{PREFIX}" unless ext.start_with?(PREFIX)
+    bad << "Bucket: name #{ext.inspect} is longer than 63 characters" if ext.size > 63
+  end
+  next unless d['apiVersion'].to_s.start_with?('iam.aws.upbound.io/')
+
+  if %w[Policy Role].include?(d['kind'])
+    bad << "#{d['kind']}: name #{ext.inspect} does not start with #{PREFIX}" unless ext.start_with?(PREFIX)
+    bad << "#{d['kind']}: name #{ext.inspect} is longer than 64 characters" if ext.size > 64
+  end
   fp = d.dig('spec', 'forProvider') || {}
   case d['kind']
   when 'Policy'
@@ -30,7 +46,7 @@ YAML.load_stream(File.read(ARGV.fetch(0))) do |d|
         bad << "Policy: action #{a} is not a plain s3 action" unless a =~ /\As3:[A-Za-z]+\z/
       end
       Array(s['Resource']).each do |r|
-        bad << "Policy: resource #{r} is not one named bucket" unless r =~ %r{\Aarn:aws:s3:::[a-z0-9.-]+(/\*)?\z}
+        bad << "Policy: resource #{r} is not one named idp- bucket" unless r =~ %r{\Aarn:aws:s3:::idp-[a-z0-9.-]+(/\*)?\z}
       end
       bad << 'Policy: statement has no Resource' if Array(s['Resource']).empty?
     end
@@ -56,6 +72,11 @@ YAML.load_stream(File.read(ARGV.fetch(0))) do |d|
       bad << 'Role: trust is not pinned to one ServiceAccount'
     end
     bad << 'Role: audience is not pinned to sts.amazonaws.com' unless aud && aud[1] == 'sts.amazonaws.com'
+    # Same account as the OIDC provider, and exactly the one boundary.
+    account = s.dig('Principal', 'Federated').to_s[/\Aarn:aws:iam::(\d{12}):/, 1]
+    unless account && fp['permissionsBoundary'] == "arn:aws:iam::#{account}:policy/#{BOUNDARY}"
+      bad << "Role: permissionsBoundary must be the policy #{BOUNDARY} in the cluster's account"
+    end
   end
 end
 puts bad
