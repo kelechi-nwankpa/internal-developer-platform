@@ -1136,10 +1136,22 @@ the EKS root app, 7d the bootstrap script.
   in the Makefile, docs/COST.md and CLAUDE.md, one commit).
 - Check the timer topic still has one confirmed email subscription
   (confirmed 2026-11-26).
-- Redeploy `CostStack` once: the teardown timer's stack groups changed
-  (gap 4a). Free; needs the owner's yes.
+- ~~Redeploy `CostStack` once.~~ Done 2026-12-02 (the owner said yes).
+  The diff showed two changes: the timer's stack order, and the same
+  six stack names reordered in its policy. Checked afterwards: the
+  timer holds the new order, the email subscription is still
+  confirmed, `cdk diff` is empty, `make aws-audit` is clean. $0.
 - ~~Nameserver rehearsal.~~ Done 2026-11-29 (ADR-0039). Namecheap now
   holds the four fixed nameservers; do not remove them.
+
+### The session runbook
+
+[docs/runbooks/eks-session.md](../runbooks/eks-session.md) (written
+2026-12-02, not yet run): ten steps from pre-checks at $0 to
+after-care, each with what to expect and what to do when it fails.
+Its rules: the clock starts at `make aws-up`; stuck for 20 minutes on
+one step means tear down; no fixes by hand on the cluster; one planned
+commit (staging to production certificate).
 
 ### During the session
 
