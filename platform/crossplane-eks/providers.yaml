@@ -1,0 +1,144 @@
+---
+# Crossplane's AWS providers, as installed on EKS (Phase 9, gap 6).
+#
+# The same three packages at the same versions as on kind
+# (platform/crossplane/providers.yaml); `make eks-apps-test` fails if a
+# version differs. There is no MinIO provider here: on EKS a bucket is
+# real S3.
+#
+# What EKS adds is a runtime config per provider, for two reasons:
+#
+#   1. A fixed ServiceAccount name. By default Crossplane names a
+#      provider's ServiceAccount `<provider>-<random>`. An IAM role's
+#      trust policy must name the ServiceAccount exactly, so the name
+#      is fixed here to the one in infra/lib/crossplane-roles.ts.
+#      The session bootstrap creates that ServiceAccount first, with
+#      the role ARN on it (ADR-0037,
+#      platform/eks/bootstrap/crossplane-provider-sas.yaml). Crossplane
+#      then adopts it and keeps the annotation.
+#      The family provider gets no role: it only handles the
+#      ProviderConfig object and never calls AWS.
+#
+#   2. Memory. On Fargate a pod with no requests gets 0.5 GB. On kind
+#      each of these pods uses about 370 to 400 MB when idle (measured
+#      2026-12-02), which is too close. A request of 768Mi makes
+#      Fargate size the pod at 1 GB (it adds 256 MB of its own).
+#      Cost: about $0.002 an hour more per pod, under $0.02 for three
+#      pods over a three-hour session.
+#
+# Alternatives rejected:
+#   - One shared ServiceAccount and role for both providers: the S3
+#     provider would then hold the right to create IAM roles (ADR-0041).
+#   - Let Crossplane create the ServiceAccount and write the role ARN
+#     into the runtime config: the ARN contains the account id and
+#     changes per session, so it cannot be in Git (ADR-0037).
+#   - Static access keys in a Secret: a long-lived credential with
+#     role-creating rights.
+#
+# See: docs/adr/0041-crossplane-aws-limited-by-name-prefix-and-boundary.md
+
+apiVersion: pkg.crossplane.io/v1beta1
+kind: DeploymentRuntimeConfig
+metadata:
+  name: provider-family-aws
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  deploymentTemplate:
+    spec:
+      selector: {}
+      template:
+        spec:
+          containers:
+            - name: package-runtime
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 768Mi
+
+---
+apiVersion: pkg.crossplane.io/v1beta1
+kind: DeploymentRuntimeConfig
+metadata:
+  name: provider-aws-s3
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  serviceAccountTemplate:
+    metadata:
+      # Fixed by the IAM role's trust policy. No annotations here on
+      # purpose: the bootstrap puts the role ARN on the ServiceAccount,
+      # and Crossplane leaves annotations it does not set alone.
+      name: provider-aws-s3
+  deploymentTemplate:
+    spec:
+      selector: {}
+      template:
+        spec:
+          containers:
+            - name: package-runtime
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 768Mi
+
+---
+apiVersion: pkg.crossplane.io/v1beta1
+kind: DeploymentRuntimeConfig
+metadata:
+  name: provider-aws-iam
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  serviceAccountTemplate:
+    metadata:
+      name: provider-aws-iam
+  deploymentTemplate:
+    spec:
+      selector: {}
+      template:
+        spec:
+          containers:
+            - name: package-runtime
+              resources:
+                requests:
+                  cpu: 100m
+                  memory: 768Mi
+
+---
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  annotations:
+    # Before the s3 and iam members, which depend on it. See the kind
+    # file for what goes wrong when they resolve first.
+    argocd.argoproj.io/sync-wave: "-1"
+  name: provider-family-aws
+spec:
+  package: xpkg.upbound.io/upbound/provider-family-aws:v2.6.0
+  runtimeConfigRef:
+    name: provider-family-aws
+
+---
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+  name: provider-aws-s3
+spec:
+  package: xpkg.upbound.io/upbound/provider-aws-s3:v2.6.0
+  runtimeConfigRef:
+    name: provider-aws-s3
+
+---
+apiVersion: pkg.crossplane.io/v1
+kind: Provider
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+  name: provider-aws-iam
+spec:
+  package: xpkg.upbound.io/upbound/provider-aws-iam:v2.6.0
+  runtimeConfigRef:
+    name: provider-aws-iam

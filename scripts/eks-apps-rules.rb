@@ -309,6 +309,161 @@ bad << 'external-dns bootstrap: role-arn must be the placeholder, not a real ARN
   ed_boot_sa.dig('metadata', 'annotations', 'eks.amazonaws.com/role-arn') == '__EXTERNAL_DNS_ROLE_ARN__'
 bad << 'external-dns bootstrap: contains something that looks like an AWS account id' if ed_boot_text =~ /\b\d{12}\b/
 
+# --- Crossplane on EKS ---------------------------------------------------
+# The providers hold the right to create IAM roles (ADR-0041). Their
+# ServiceAccount names must be the ones the roles trust, and nothing
+# from the kind-only MinIO path may reach EKS.
+xp_ts = read.call('infra/lib/crossplane-roles.ts')
+xp_ns = xp_ts[/CROSSPLANE_NAMESPACE = '([^']+)'/, 1] or abort 'CROSSPLANE_NAMESPACE not found'
+xp_sa = {
+  'provider-aws-s3' => (xp_ts[/CROSSPLANE_S3_SERVICE_ACCOUNT = '([^']+)'/, 1] or abort 'CROSSPLANE_S3_SERVICE_ACCOUNT not found'),
+  'provider-aws-iam' => (xp_ts[/CROSSPLANE_IAM_SERVICE_ACCOUNT = '([^']+)'/, 1] or abort 'CROSSPLANE_IAM_SERVICE_ACCOUNT not found'),
+}
+xp_placeholder = {
+  'provider-aws-s3' => '__CROSSPLANE_S3_PROVIDER_ROLE_ARN__',
+  'provider-aws-iam' => '__CROSSPLANE_IAM_PROVIDER_ROLE_ARN__',
+}
+pkgs = ->(objs) { objs.select { |o| o['kind'] == 'Provider' }.to_h { |o| [o.dig('metadata', 'name'), o.dig('spec', 'package')] } }
+
+if (xp = apps['crossplane'])
+  v = xp.dig('spec', 'source', 'helm', 'valuesObject') || {}
+  kind_xp = YAML.safe_load(read.call('platform/argocd/apps/crossplane.yaml'))
+  mem = v.dig('resourcesCrossplane', 'requests', 'memory').to_s
+  {
+    "namespace must be #{xp_ns} (the IAM roles trust only that namespace)" => xp.dig('spec', 'destination', 'namespace') == xp_ns,
+    'chart version must be the same as on kind' =>
+      xp.dig('spec', 'source', 'targetRevision') == kind_xp.dig('spec', 'source', 'targetRevision'),
+    'the image tag must be set, with a sha256 digest, for the chart version' =>
+      v.dig('image', 'tag').to_s =~ /\Av#{Regexp.escape(xp.dig('spec', 'source', 'targetRevision').to_s)}@sha256:[0-9a-f]{64}\z/,
+    'memory request must be at least 768Mi: with less, Fargate gives a 0.5 GB pod and Crossplane uses about 400 MB idle' =>
+      mem =~ /\A(\d+)Mi\z/ && Regexp.last_match(1).to_i >= 768,
+  }.each { |msg, ok| bad << "crossplane: #{msg}" unless ok }
+else
+  bad << 'crossplane: Application not found'
+end
+
+if (xpp = apps['crossplane-providers'])
+  srcs = xpp.dig('spec', 'sources') || []
+  shared = srcs.find { |x| x['path'] == 'platform/crossplane' }
+  eks = srcs.find { |x| x['path'] == 'platform/crossplane-eks' }
+  bad << 'crossplane-providers: must have the two sources platform/crossplane and platform/crossplane-eks' unless shared && eks
+  bad << "crossplane-providers: namespace must be #{xp_ns}" unless xpp.dig('spec', 'destination', 'namespace') == xp_ns
+  globs = shared.to_h.dig('directory', 'exclude').to_s.delete('{}').split(',')
+  bad << 'crossplane-providers: the shared source recurses; it would pick up the test cases' if shared.to_h.dig('directory', 'recurse')
+
+  kind_objs = docs_in.call('platform/crossplane')
+  objs = docs_in.call('platform/crossplane', globs) + docs_in.call('platform/crossplane-eks')
+  ids = objs.map { |o| [o['kind'], o.dig('metadata', 'namespace'), o.dig('metadata', 'name')] }
+  ids.group_by { |i| i }.each { |i, n| bad << "crossplane-providers: #{i.compact.join('/')} is defined #{n.size} times" if n.size > 1 }
+  objs.each do |o|
+    # The XRD's field descriptions mention MinIO; it is compared with
+    # the kind copy below instead.
+    next if o['kind'] == 'CompositeResourceDefinition'
+    next unless o.to_s =~ /minio/i
+
+    bad << "crossplane-providers: #{o['kind']}/#{o.dig('metadata', 'name')} mentions MinIO; a kind-only file is not excluded"
+  end
+  bad << 'crossplane-providers: an ExternalSecret is in the EKS set; the EKS slice has no External Secrets' if
+    objs.any? { |o| o['kind'] == 'ExternalSecret' }
+
+  # Providers: exactly the three AWS ones, at kind's versions.
+  want_pkgs = pkgs.call(kind_objs).select { |n, _| n.include?('aws') }
+  got_pkgs = pkgs.call(objs)
+  bad << "crossplane-providers: providers are #{got_pkgs.keys.sort.join(', ')}, expected #{want_pkgs.keys.sort.join(', ')}" unless
+    got_pkgs.keys.sort == want_pkgs.keys.sort
+  want_pkgs.each do |n, pkg|
+    bad << "crossplane-providers: #{n} is #{got_pkgs[n].inspect}, kind runs #{pkg} (the Composition is tested against that version)" unless
+      got_pkgs[n].nil? || got_pkgs[n] == pkg
+  end
+  got_pkgs.each_value { |pkg| bad << "crossplane-providers: package #{pkg} has no exact version" unless pkg.to_s =~ /:v\d+\.\d+\.\d+\z/ }
+
+  # Runtime configs: fixed ServiceAccount names, enough memory.
+  drcs = objs.select { |o| o['kind'] == 'DeploymentRuntimeConfig' }.to_h { |o| [o.dig('metadata', 'name'), o] }
+  objs.select { |o| o['kind'] == 'Provider' }.each do |p|
+    n = p.dig('metadata', 'name')
+    drc = drcs[p.dig('spec', 'runtimeConfigRef', 'name')]
+    unless drc
+      bad << "crossplane-providers: #{n} has no runtime config in the EKS set"
+      next
+    end
+    sa = drc.dig('spec', 'serviceAccountTemplate', 'metadata') || {}
+    pod = drc.dig('spec', 'deploymentTemplate', 'spec', 'template', 'spec') || {}
+    main = (pod['containers'] || []).find { |c| c['name'] == 'package-runtime' } || {}
+    mem = main.dig('resources', 'requests', 'memory').to_s
+    bad << "crossplane-providers: #{n} memory request must be at least 768Mi (Fargate gives 0.5 GB without one)" unless
+      mem =~ /\A(\d+)Mi\z/ && Regexp.last_match(1).to_i >= 768
+    bad << "crossplane-providers: #{n} runtime config must not carry a role ARN (it changes per session, ADR-0037)" if
+      drc.to_s =~ /role-arn|arn:aws/
+    if xp_sa.key?(n)
+      bad << "crossplane-providers: #{n} ServiceAccount must be named #{xp_sa[n]} (the IAM role trusts only that name)" unless
+        sa['name'] == xp_sa[n] && pod['serviceAccountName'].nil?
+    else
+      # The family provider never calls AWS; it must not share a role.
+      bad << "crossplane-providers: #{n} must not use a ServiceAccount that has an IAM role" if
+        xp_sa.value?(sa['name']) || xp_sa.value?(pod['serviceAccountName'])
+    end
+  end
+  bad << 'crossplane-providers: two providers share one ServiceAccount name' unless
+    drcs.values.map { |d| d.dig('spec', 'serviceAccountTemplate', 'metadata', 'name') }.compact.then { |a| a == a.uniq }
+
+  # Credentials: the pod's own role, no stored key.
+  pcs = objs.select { |o| o['kind'] == 'ProviderConfig' }
+  pc = pcs.find { |o| o['apiVersion'].to_s.start_with?('aws.upbound.io/') && o.dig('metadata', 'name') == 'default' }
+  bad << 'crossplane-providers: expected exactly one ProviderConfig, aws.upbound.io `default`' unless pcs.size == 1 && pc
+  bad << 'crossplane-providers: ProviderConfig must be exactly `credentials.source: IRSA` (no Secret, no key, no role ARN)' unless
+    pc.to_h['spec'] == { 'credentials' => { 'source' => 'IRSA' } }
+
+  # The bucket API: same as kind except the default Composition.
+  comps = objs.select { |o| o['kind'] == 'Composition' }.map { |o| o.dig('metadata', 'name') }
+  kind_xrd = kind_objs.find { |o| o['kind'] == 'CompositeResourceDefinition' }
+  eks_xrds = objs.select { |o| o['kind'] == 'CompositeResourceDefinition' }
+  if kind_xrd && eks_xrds.size == 1
+    eks_xrd = eks_xrds.first
+    default = eks_xrd.dig('spec', 'defaultCompositionRef', 'name')
+    without_default = lambda do |x|
+      x = Marshal.load(Marshal.dump(x))
+      x['spec'].delete('defaultCompositionRef')
+      x
+    end
+    bad << 'crossplane-providers: the kind and EKS copies of the XRD differ in more than the default Composition' unless
+      without_default.call(kind_xrd) == without_default.call(eks_xrd)
+    bad << "crossplane-providers: the XRD defaults to #{default.inspect}, which is not in the EKS set (#{comps.join(', ')})" unless
+      comps.include?(default)
+  else
+    bad << "crossplane-providers: expected one XRD on kind and one in the EKS set (found #{eks_xrds.size})"
+  end
+  bad << "crossplane-providers: expected exactly one Composition in the EKS set, found #{comps.size}" unless comps.size == 1
+  bad << 'crossplane-providers: no Function in the EKS set (was functions.yaml excluded by mistake?)' unless
+    objs.count { |o| o['kind'] == 'Function' } >= 2
+  eks_text = Dir[File.join(root, 'platform/crossplane-eks/*.yaml')].map { |f| File.read(f) }.join
+  bad << 'crossplane-providers: platform/crossplane-eks contains something that looks like an AWS account id' if eks_text =~ /\b\d{12}\b/
+else
+  bad << 'crossplane-providers: Application not found'
+end
+
+xp_boot_text = read.call('platform/eks/bootstrap/crossplane-provider-sas.yaml')
+xp_boot = YAML.load_stream(xp_boot_text).compact
+bad << "crossplane bootstrap: no Namespace #{xp_ns}" unless
+  xp_boot.any? { |o| o['kind'] == 'Namespace' && o.dig('metadata', 'name') == xp_ns }
+xp_boot_sas = xp_boot.select { |o| o['kind'] == 'ServiceAccount' }
+bad << "crossplane bootstrap: expected exactly the ServiceAccounts #{xp_sa.values.sort.join(', ')}" unless
+  xp_boot_sas.map { |o| o.dig('metadata', 'name') }.sort == xp_sa.values.sort
+xp_sa.each do |provider, name|
+  sa = xp_boot_sas.find { |o| o.dig('metadata', 'name') == name } || {}
+  bad << "crossplane bootstrap: #{name} must be in namespace #{xp_ns}" unless sa.dig('metadata', 'namespace') == xp_ns
+  bad << "crossplane bootstrap: #{name} role-arn must be the placeholder #{xp_placeholder[provider]} (each provider its own role)" unless
+    sa.dig('metadata', 'annotations', 'eks.amazonaws.com/role-arn') == xp_placeholder[provider]
+end
+bad << 'crossplane bootstrap: contains something that looks like an AWS account id' if xp_boot_text =~ /\b\d{12}\b/
+
+env_text = read.call('platform/eks/bootstrap/crossplane-environment.yaml')
+env_cfg = YAML.safe_load(env_text)
+bad << 'crossplane environment: must be the EnvironmentConfig idp-cluster (the S3 Composition asks for that name)' unless
+  env_cfg['kind'] == 'EnvironmentConfig' && env_cfg.dig('metadata', 'name') == 'idp-cluster'
+bad << 'crossplane environment: data must be exactly oidcProviderArn with the placeholder __OIDC_PROVIDER_ARN__' unless
+  env_cfg['data'] == { 'oidcProviderArn' => '__OIDC_PROVIDER_ARN__' }
+bad << 'crossplane environment: contains something that looks like an AWS account id' if env_text =~ /\b\d{12}\b/
+
 if bad.empty?
   puts "eks-apps-test: OK (#{files.size} app(s), #{fargate.size} Fargate namespaces)"
 else

@@ -1,0 +1,28 @@
+---
+# How the AWS providers get their credentials on EKS (Phase 9, gap 6).
+#
+# `IRSA`: each provider pod uses the IAM role on its own ServiceAccount.
+# There is no key and no Secret. One ProviderConfig serves both
+# providers, and each still gets only its own role, because the role
+# comes from the pod's ServiceAccount, not from this object.
+#
+# It is named `default` because the S3 Composition's resources ask for
+# `providerConfigRef: default`.
+#
+# Alternative rejected: `source: Secret` with an access key. That is a
+# long-lived credential stored in the cluster, for an identity that can
+# create IAM roles.
+#
+# See: docs/adr/0041-crossplane-aws-limited-by-name-prefix-and-boundary.md
+apiVersion: aws.upbound.io/v1beta1
+kind: ProviderConfig
+metadata:
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+    # The ProviderConfig type is installed by provider-family-aws
+    # (wave -1). Skip the dry-run that would fail before it exists.
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+  name: default
+spec:
+  credentials:
+    source: IRSA

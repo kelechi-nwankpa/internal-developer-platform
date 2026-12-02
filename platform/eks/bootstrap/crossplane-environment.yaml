@@ -1,0 +1,23 @@
+---
+# The cluster facts the S3 Composition reads. EKS ONLY.
+#
+# NOT synced by ArgoCD. The session bootstrap applies it after
+# Crossplane is installed (the EnvironmentConfig type comes with
+# Crossplane), replacing __OIDC_PROVIDER_ARN__ with the ClusterStack
+# output `OidcProviderArn` (ADR-0037).
+#
+# WHY it is not in Git with a real value: the ARN contains the AWS
+# account id and the cluster's OIDC id, which is new every session.
+#
+# What the Composition does with it (ADR-0034, ADR-0041): it writes the
+# ARN into each service role's trust policy, and takes the account id
+# from it for the permissions boundary. Without this object the
+# Composition refuses and creates nothing.
+apiVersion: apiextensions.crossplane.io/v1beta1
+kind: EnvironmentConfig
+metadata:
+  name: idp-cluster
+  labels:
+    app.kubernetes.io/managed-by: eks-bootstrap
+data:
+  oidcProviderArn: __OIDC_PROVIDER_ARN__

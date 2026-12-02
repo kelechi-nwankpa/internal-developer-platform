@@ -44,9 +44,10 @@ spec:
   #   - xobjectbuckets-s3.platform.idp.io — renders upbound provider-aws-s3
   #     MRs (Bucket + PublicAccessBlock + Versioning + SSE), works on EKS.
   # Kind is the development default per ADR-0005, so we default here to
-  # the -minio variant. Flip this one line to -s3 when activating EKS in
-  # Phase 9 (or override per-XRC via spec.compositionRef for a mixed
-  # deployment).
+  # the -minio variant. EKS installs its own copy of this file that
+  # defaults to -s3: platform/crossplane-eks/xrd-objectbucket.yaml.
+  # The two may differ in this one value only (`make eks-apps-test`),
+  # so a change here must be made there too.
   defaultCompositionRef:
     name: xobjectbuckets-minio.platform.idp.io
   # The connection-Secret contract every Composition must fulfil (8W4.2).

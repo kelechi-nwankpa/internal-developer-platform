@@ -1,0 +1,73 @@
+---
+# Crossplane's AWS providers and the bucket API on EKS. EKS ONLY: the
+# kind cluster uses platform/argocd/apps/crossplane-providers.yaml and
+# never reads this folder.
+#
+# Two sources (the same pattern as gateway.yaml):
+#
+#   platform/crossplane       shared with kind: the Functions and the S3
+#                             Composition. The kind-only files are
+#                             excluded:
+#                               *minio*.yaml          MinIO is the kind
+#                                                     stand-in for S3
+#                               providers.yaml        includes the MinIO
+#                                                     provider
+#                               xrd-objectbucket.yaml defaults to MinIO
+#   platform/crossplane-eks   the EKS replacements: the three AWS
+#                             providers with fixed ServiceAccount names,
+#                             their credentials (IRSA), and the XRD
+#                             defaulting to S3.
+#
+# `make eks-apps-test` fails if anything MinIO reaches the EKS set, if a
+# provider version differs from kind, or if a ServiceAccount name
+# differs from the IAM roles' trust policies.
+#
+# NOT in Git, created by the session bootstrap (ADR-0037):
+#   - the two provider ServiceAccounts with their role ARNs;
+#   - the EnvironmentConfig `idp-cluster` the S3 Composition reads.
+#   Both contain the AWS account id.
+#
+# See: docs/adr/0041-crossplane-aws-limited-by-name-prefix-and-boundary.md
+#      docs/adr/0034-bucket-access-on-aws-via-irsa.md
+
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: crossplane-providers
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  sources:
+    # Shared with kind.
+    - repoURL: https://github.com/kelechi-nwankpa/internal-developer-platform.git
+      targetRevision: HEAD
+      path: platform/crossplane
+      directory:
+        exclude: '{*minio*.yaml,providers.yaml,xrd-objectbucket.yaml}'
+    # EKS-only replacements for the excluded files.
+    - repoURL: https://github.com/kelechi-nwankpa/internal-developer-platform.git
+      targetRevision: HEAD
+      path: platform/crossplane-eks
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: crossplane-system
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    # These objects need Crossplane's own types, and the ProviderConfig
+    # needs a type the family provider installs. Each provider is also
+    # one Fargate pod (about a minute to start). Retry until they are
+    # all there.
+    retry:
+      limit: 15
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 3m
+    syncOptions:
+      - ServerSideApply=true

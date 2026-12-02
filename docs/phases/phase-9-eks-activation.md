@@ -636,7 +636,7 @@ comes first.
 | 3 | Load balancer | Host ports on kind | AWS Load Balancer Controller + IAM role | **Built, not yet run** (3a role, 3b install, 3c Gateway, 3d teardown test; ADR-0036/0037, ADR-0033 update) |
 | 4 | Certificates | Self-signed | Let's Encrypt, DNS-01 through Route53 | **In progress** (4a role, 4b install and issuers, 4c certificate built; 4d fixed nameservers built and rehearsed on AWS 2026-11-29; ADR-0038, ADR-0039, ADR-0017 update). Issuance itself waits for the session |
 | 5 | DNS | In-memory provider | Route53 provider + IAM role | **Built** (5a role, ADR-0040; 5b app and bootstrap ServiceAccount). The first real record waits for the session |
-| 6 | Crossplane | MinIO only | provider-aws, IAM limited to `idp-*` | **In progress** (6a Composition: `idp-` names and a permissions boundary; 6b the providers' roles and the boundary; ADR-0041. 6c install to do) |
+| 6 | Crossplane | MinIO only | provider-aws, IAM limited to `idp-*` | **Built** (6a Composition: `idp-` names and a permissions boundary; 6b the providers' roles and the boundary; 6c install on EKS; ADR-0041). The first real bucket waits for the session |
 | 7 | Install path | One root app (kind) | A smaller root app for EKS | To do |
 
 Then: a session runbook with every command, its expected output and the
@@ -956,7 +956,7 @@ so Namecheap is set once. Four tasks: 4a role, 4b install and issuers,
 - Not proven until the session: credentials through the
   ServiceAccount, and the first record appearing in Route53.
 
-#### Gap 6 — Crossplane on AWS (in progress)
+#### Gap 6 — Crossplane on AWS (built)
 
 Three tasks: 6a what the Composition creates, 6b the providers' IAM
 roles and the boundary (CDK), 6c the providers' install on EKS.
@@ -1000,6 +1000,38 @@ ADR-0041).**
   is still deleted. What stays is free and the audit reports it.
 - Not proven until the session: that AWS accepts all of this.
 
+**6c — the providers' install on EKS (built 2026-12-02).**
+
+- Two EKS apps: `crossplane.yaml` (the core, same chart as kind) and
+  `crossplane-providers.yaml`. The second reads the shared
+  `platform/crossplane` folder without its kind-only files, plus
+  `platform/crossplane-eks`.
+- `platform/crossplane-eks`: the three AWS providers at kind's
+  versions, each with a runtime config; a ProviderConfig that says
+  "use the pod's own role" (IRSA); and a copy of the bucket API that
+  defaults to the S3 Composition. No MinIO on EKS.
+- Fixed ServiceAccount names (`provider-aws-s3`, `provider-aws-iam`),
+  because an IAM role must name the ServiceAccount it trusts and
+  Crossplane's default names end in a random suffix. The family
+  provider gets no role: it never calls AWS.
+- Memory: on kind the core and each provider use about 370 to 400 MB
+  idle. Fargate's default pod is 0.5 GB, so each asks for 768Mi and
+  gets a 1 GB pod. About $0.002 an hour more per pod; under $0.03 for
+  four pods over three hours.
+- Bootstrap templates (not synced, placeholders only):
+  `crossplane-provider-sas.yaml` and `crossplane-environment.yaml`
+  (the `idp-cluster` EnvironmentConfig, which closes the "create it
+  during the session" item).
+- `make eks-apps-test` checks all of it against the CDK code and the
+  kind files. Fifteen deliberate mistakes were each caught. kind's API
+  server accepts the new objects in a dry run.
+- For gap 7: the bootstrap must apply the ServiceAccounts before
+  ArgoCD installs the providers, and the EnvironmentConfig after
+  Crossplane is installed.
+- Not proven until the session: that Crossplane keeps the role ARN on
+  a ServiceAccount it adopts (read in its source, not run), and a
+  bucket request end to end.
+
 ### Before the session
 
 - ~~Raise the cap.~~ Done 2026-11-26: the owner set $40 (`BUDGET_CAP_USD`
@@ -1013,8 +1045,9 @@ ADR-0041).**
 
 ### During the session
 
-- Create the `idp-cluster` EnvironmentConfig; switch the XRD's default
-  Composition to S3.
+- ~~Create the `idp-cluster` EnvironmentConfig; switch the XRD's
+  default Composition to S3.~~ Prepared in gap 6c: the bootstrap
+  applies the EnvironmentConfig, and EKS installs its own XRD copy.
 - First-run checks: a pod reads its bucket with no stored key; the
   load-balancer controller's names and tags match what the teardown
   sweep expects; `make aws-down` ends "complete and verified".

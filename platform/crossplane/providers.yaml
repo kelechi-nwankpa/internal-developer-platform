@@ -37,8 +37,9 @@ metadata:
   name: provider-family-aws
 spec:
   package: xpkg.upbound.io/upbound/provider-family-aws:v2.6.0
-  # No controllerConfigRef on kind. Phase 9 EKS activation adds one
-  # with IRSA annotations on the provider's ServiceAccount.
+  # No runtime config on kind. EKS installs the AWS providers from
+  # platform/crossplane-eks/providers.yaml, at the same versions, with
+  # fixed ServiceAccount names for their IAM roles.
 
 ---
 apiVersion: pkg.crossplane.io/v1

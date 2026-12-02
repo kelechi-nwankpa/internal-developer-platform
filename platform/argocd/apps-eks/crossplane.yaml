@@ -1,0 +1,66 @@
+---
+# Crossplane core on EKS. EKS ONLY: the kind cluster uses
+# platform/argocd/apps/crossplane.yaml and never reads this folder.
+#
+# Same chart and version as kind (ADR-0026). Two settings differ:
+#
+#   1. Memory request 768Mi instead of the chart's 256Mi. On Fargate
+#      the request decides the pod's size. With 256Mi the pod gets
+#      0.5 GB, and on kind Crossplane already uses about 400 MB when
+#      idle (measured 2026-12-02). 768Mi gives a 1 GB pod.
+#      Cost: about $0.002 an hour more.
+#   2. The image is pinned by digest (CLAUDE.md: no floating tags). The
+#      digest is that of the v1.20.11 tag on xpkg.crossplane.io, read
+#      on 2026-12-02. Update it together with targetRevision.
+#
+# The AWS providers, their credentials and the bucket API are a
+# separate app: crossplane-providers.yaml.
+#
+# See: docs/adr/0026-crossplane-install-and-version.md
+
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: crossplane
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+
+  source:
+    repoURL: https://charts.crossplane.io/stable
+    chart: crossplane
+    targetRevision: 1.20.11
+    helm:
+      valuesObject:
+        image:
+          tag: v1.20.11@sha256:0ab8cab6fbbcaeb44d6443f7278ad21fd314937b49d875c3b99280427a4569c6
+
+        resourcesCrossplane:
+          limits:
+            cpu: 500m
+            memory: 1024Mi
+          requests:
+            cpu: 100m
+            memory: 768Mi
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: crossplane-system
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    # Fargate pods take about a minute to start; retry instead of
+    # ordering with sync waves (same as the load balancer controller).
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 3m
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
