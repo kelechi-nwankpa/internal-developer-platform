@@ -637,7 +637,7 @@ comes first.
 | 4 | Certificates | Self-signed | Let's Encrypt, DNS-01 through Route53 | **In progress** (4a role, 4b install and issuers, 4c certificate built; 4d fixed nameservers built and rehearsed on AWS 2026-11-29; ADR-0038, ADR-0039, ADR-0017 update). Issuance itself waits for the session |
 | 5 | DNS | In-memory provider | Route53 provider + IAM role | **Built** (5a role, ADR-0040; 5b app and bootstrap ServiceAccount). The first real record waits for the session |
 | 6 | Crossplane | MinIO only | provider-aws, IAM limited to `idp-*` | **Built** (6a Composition: `idp-` names and a permissions boundary; 6b the providers' roles and the boundary; 6c install on EKS; ADR-0041). The first real bucket waits for the session |
-| 7 | Install path | One root app (kind) | A smaller root app for EKS | **In progress** (7a Envoy Gateway on EKS built; 7b demo service, 7c root app, 7d bootstrap script to do) |
+| 7 | Install path | One root app (kind) | A smaller root app for EKS | **In progress** (7a Envoy Gateway and 7b the demo service on EKS built; 7c root app, 7d bootstrap script to do) |
 
 Then: a session runbook with every command, its expected output and the
 abort point for each step.
@@ -1050,6 +1050,31 @@ the EKS root app, 7d the bootstrap script.
   renders with the digest on the controller and its certificate job.
 - Known gap: the Envoy proxy image is pinned by version tag, not by
   digest, on both clusters.
+
+**7b — the demo service on EKS (built 2026-12-02).**
+
+- `platform/argocd/apps-eks/platform-hello.yaml`: the same service
+  repository, branch and folder as on kind. It is the end-to-end
+  proof: a DNS name, the load balancer, the certificate, and a real
+  bucket with a role only this service can assume.
+- Three patches in the app, none in the service repo:
+  - the ServiceMonitor is removed (no Prometheus on EKS; the sync
+    would fail);
+  - the bucket region becomes `eu-west-1`. The service's request
+    says `us-east-1`, which MinIO ignores on kind but S3 would obey;
+  - tracing is switched off (no collector on EKS).
+- Checked: the service's manifests rendered with the patches give five
+  objects, no ServiceMonitor, the right region and the two settings.
+  The tracing library in the service honours the off switch (read in
+  its installed code). The image has an amd64 build, which Fargate
+  needs, and kind pulls it without a pull secret, so it is public.
+- `make eks-apps-test` checks the app against the kind app and the
+  cluster's region. Seven deliberate mistakes were each caught.
+- This gives external-dns its first hostname on EKS
+  (`platform-hello.idp.seniormankelz.dev`), the open point from 5b.
+- Cost: two small Fargate pods, about $0.025 an hour together.
+- Not pinned by digest: the tag is written by the service's CI
+  (`sha-<commit>`). Nothing on EKS verifies its signature.
 
 ### Before the session
 

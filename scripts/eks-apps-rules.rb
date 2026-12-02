@@ -335,6 +335,33 @@ else
   bad << 'envoy-gateway: Application not found'
 end
 
+# --- the demo service on EKS ---------------------------------------------
+# Same repository as on kind, plus patches for what the EKS slice lacks.
+if (ph = apps['platform-hello'])
+  kind_ph = YAML.safe_load(read.call('platform/argocd/apps/platform-hello.yaml'))
+  s = ph.dig('spec', 'source') || {}
+  ks = kind_ph.dig('spec', 'source') || {}
+  patches = s.dig('kustomize', 'patches') || []
+  patch_for = ->(kind) { patches.find { |p| p.dig('target', 'kind') == kind }.to_h['patch'].to_s }
+  cluster_region = apps['aws-load-balancer-controller'].to_h.dig('spec', 'source', 'helm', 'valuesObject', 'region').to_s
+  {
+    'must read the same repository, branch and folder as on kind' =>
+      %w[repoURL targetRevision path].all? { |k| s[k] == ks[k] },
+    'the namespace label that allows routes on the shared Gateway must be the same as on kind' =>
+      ph.dig('spec', 'syncPolicy', 'managedNamespaceMetadata') == kind_ph.dig('spec', 'syncPolicy', 'managedNamespaceMetadata'),
+    'must delete the ServiceMonitor (the EKS slice has no such type; the sync would fail)' =>
+      patch_for.call('ServiceMonitor').include?('$patch: delete'),
+    "must set the bucket region to #{cluster_region} (the cluster's region; the service's own value is a kind placeholder)" =>
+      !cluster_region.empty? && patch_for.call('ObjectBucket') =~ %r{path: /spec/parameters/region\s+value: #{Regexp.escape(cluster_region)}\b},
+    'must switch tracing off (no collector on EKS)' =>
+      patch_for.call('Deployment') =~ /name: OTEL_SDK_DISABLED\s+value: "true"/,
+    'patches must not change the image, the ServiceAccount or the bucket Secret (the IAM role trusts them as the service defines them)' =>
+      patches.map { |p| p['patch'].to_s }.join !~ /image:|serviceAccountName|secretRef|writeConnectionSecretToRef/,
+  }.each { |msg, ok| bad << "platform-hello: #{msg}" unless ok }
+else
+  bad << 'platform-hello: Application not found'
+end
+
 # --- Crossplane on EKS ---------------------------------------------------
 # The providers hold the right to create IAM roles (ADR-0041). Their
 # ServiceAccount names must be the ones the roles trust, and nothing

@@ -1,0 +1,127 @@
+---
+# The demo service on EKS. EKS ONLY: the kind cluster uses
+# platform/argocd/apps/platform-hello.yaml and never reads this folder.
+#
+# WHY it is in the EKS slice: it is the proof that the platform works
+# end to end on AWS. One small service exercises every gap closed in
+# Phase 9: its route gets a DNS name (external-dns), traffic reaches it
+# through the load balancer and the wildcard certificate, and its
+# bucket request becomes a real S3 bucket with an IAM role that only
+# this service can assume (Crossplane, ADR-0034).
+#
+# It is the SAME repository, branch and folder as on kind. The service
+# repo knows nothing about clusters. Three small patches make up for
+# what the EKS slice does not have; each would otherwise fail or
+# mislead during a billed session:
+#
+#   1. Remove the ServiceMonitor. The EKS slice runs no Prometheus, so
+#      the ServiceMonitor type does not exist and the sync would fail.
+#   2. Bucket region eu-west-1. The service's request says us-east-1,
+#      which MinIO ignores on kind. On EKS it is real: without the
+#      patch the bucket would be created in another region than the
+#      cluster.
+#   3. Tracing off, and the environment label says `eks`. The service
+#      sends traces to a collector that only exists on kind; here it
+#      would log an export error every few seconds.
+#
+# Alternatives rejected:
+#   - Change the service repo for EKS (an overlay folder per cluster):
+#     every service would then carry platform details, which is what
+#     the golden path exists to hide.
+#   - Run Prometheus and the collector on EKS too: more Fargate pods
+#     and more to go wrong, for a three-hour session whose point is
+#     the AWS-specific parts.
+#
+# The image tag comes from the service repo, where CI writes it
+# (`sha-<commit>`, an exact build, signed in CI). It is not pinned by
+# digest here: that would cut the service off from its own pipeline.
+# Nothing on EKS verifies the signature (no Kyverno in the slice).
+#
+# Cost: two small Fargate pods, about $0.025 an hour together.
+#
+# See: docs/adr/0034-bucket-access-on-aws-via-irsa.md
+#      docs/adr/0031-golden-path-template-nodejs-fastify.md
+
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  annotations:
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+  name: platform-hello
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+  labels:
+    app.kubernetes.io/name: platform-hello
+    app.kubernetes.io/part-of: platform-team
+spec:
+  project: default
+
+  source:
+    repoURL: https://github.com/kelechi-nwankpa/platform-hello.git
+    targetRevision: main
+    path: kubernetes
+    kustomize:
+      patches:
+        - target:
+            group: monitoring.coreos.com
+            kind: ServiceMonitor
+            name: platform-hello
+          patch: |-
+            $patch: delete
+            apiVersion: monitoring.coreos.com/v1
+            kind: ServiceMonitor
+            metadata:
+              name: platform-hello
+        - target:
+            group: platform.idp.io
+            kind: ObjectBucket
+            name: platform-hello
+          patch: |-
+            - op: replace
+              path: /spec/parameters/region
+              value: eu-west-1
+        - target:
+            group: apps
+            kind: Deployment
+            name: platform-hello
+          patch: |-
+            apiVersion: apps/v1
+            kind: Deployment
+            metadata:
+              name: platform-hello
+            spec:
+              template:
+                spec:
+                  containers:
+                    - name: platform-hello
+                      env:
+                        - name: OTEL_SDK_DISABLED
+                          value: "true"
+                        - name: OTEL_RESOURCE_ATTRIBUTES
+                          value: "service.namespace=platform-team,deployment.environment=eks"
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: platform-hello
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    # Same label as on kind: it is what lets this namespace attach a
+    # route to the shared Gateway.
+    managedNamespaceMetadata:
+      labels:
+        edge.idp.seniormankelz.dev/allow-routes: "true"
+    # The bucket request needs Crossplane's bucket API, and the route
+    # needs the Gateway. Retry until both are there.
+    retry:
+      limit: 15
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 3m
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
