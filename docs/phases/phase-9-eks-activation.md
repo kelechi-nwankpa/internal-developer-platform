@@ -637,7 +637,7 @@ comes first.
 | 4 | Certificates | Self-signed | Let's Encrypt, DNS-01 through Route53 | **In progress** (4a role, 4b install and issuers, 4c certificate built; 4d fixed nameservers built and rehearsed on AWS 2026-11-29; ADR-0038, ADR-0039, ADR-0017 update). Issuance itself waits for the session |
 | 5 | DNS | In-memory provider | Route53 provider + IAM role | **Built** (5a role, ADR-0040; 5b app and bootstrap ServiceAccount). The first real record waits for the session |
 | 6 | Crossplane | MinIO only | provider-aws, IAM limited to `idp-*` | **Built** (6a Composition: `idp-` names and a permissions boundary; 6b the providers' roles and the boundary; 6c install on EKS; ADR-0041). The first real bucket waits for the session |
-| 7 | Install path | One root app (kind) | A smaller root app for EKS | **In progress** (7a Envoy Gateway, 7b the demo service and 7c the root app built; 7d bootstrap script to do) |
+| 7 | Install path | One root app (kind) | A smaller root app for EKS | **Built** (7a Envoy Gateway, 7b the demo service, 7c the root app, 7d the bootstrap script: `make eks-bootstrap`). First real run waits for the session |
 
 Then: a session runbook with every command, its expected output and the
 abort point for each step.
@@ -1032,7 +1032,7 @@ ADR-0041).**
   a ServiceAccount it adopts (read in its source, not run), and a
   bucket request end to end.
 
-#### Gap 7 — install path (in progress)
+#### Gap 7 — install path (built)
 
 What is still missing before a cluster can be brought up from nothing.
 Four tasks: 7a Envoy Gateway on EKS, 7b the demo service on EKS, 7c
@@ -1093,6 +1093,42 @@ the EKS root app, 7d the bootstrap script.
 - For 7d: ArgoCD's application controller uses about 560 MB on kind
   (with 28 apps) and the stock install sets no memory request, so on
   Fargate it would get a 0.5 GB pod. The bootstrap must give it more.
+
+**7d — the bootstrap script (built 2026-12-02).**
+
+- Problem: three things cannot come from Git through ArgoCD: ArgoCD
+  itself, the ServiceAccounts with their role ARNs, and the
+  EnvironmentConfig for Crossplane (ADR-0037). By hand that is about
+  fifteen commands while the cluster bills.
+- `scripts/eks-bootstrap.sh` (`make eks-bootstrap`), seven steps: read
+  and check the stack outputs, get cluster credentials and check it
+  is the right cluster, create the ServiceAccounts, install ArgoCD,
+  apply the root app, wait for Crossplane and create the
+  EnvironmentConfig, then check every ServiceAccount carries its
+  role. Safe to run again.
+- Safety rules:
+  - it writes and uses its own kubeconfig file, never the normal one,
+    so it cannot apply anything to kind;
+  - before the first change it compares the kubeconfig's server
+    address with the one AWS reports for the cluster;
+  - a value from AWS must be exactly a role ARN, in the account you
+    are logged in to, before it goes into a file;
+  - a template with a placeholder left over is never applied;
+  - account ids are masked in everything it prints.
+- `make eks-bootstrap-plan` reads AWS and prints what it would do.
+- `platform/eks/argocd`: the same upstream ArgoCD as kind, with a
+  memory request on the application controller (1Gi, a 2 GB pod) and
+  the repo server (768Mi, a 1 GB pod), and the image pinned by
+  digest. About $0.01 an hour more.
+- Tests: `make bootstrap-test`, 53 checks against a fake `aws` and a
+  fake `kubectl` that record every call: the order, the refusals
+  (wrong cluster, cluster down, missing or malformed output, another
+  account, a ServiceAccount with the wrong role), and that plan mode
+  changes nothing. Six deliberate breakages of the script each fail
+  it. `make eks-apps-test` checks the ArgoCD folder against the
+  Makefile's version.
+- Not proven until the session: every real `aws` and `kubectl` call
+  in it, and how long ArgoCD and Crossplane take to start on Fargate.
 
 ### Before the session
 

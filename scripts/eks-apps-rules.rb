@@ -535,6 +535,29 @@ bad << 'crossplane environment: data must be exactly oidcProviderArn with the pl
   env_cfg['data'] == { 'oidcProviderArn' => '__OIDC_PROVIDER_ARN__' }
 bad << 'crossplane environment: contains something that looks like an AWS account id' if env_text =~ /\b\d{12}\b/
 
+# --- ArgoCD itself on EKS --------------------------------------------------
+# Applied by the bootstrap, not by ArgoCD. Same version as kind, sized
+# for Fargate, image pinned.
+argo_version = read.call('Makefile')[/^ARGOCD_VERSION\s*:=\s*(\S+)/, 1] or abort 'ARGOCD_VERSION not found in the Makefile'
+argo_k = YAML.safe_load(read.call('platform/eks/argocd/kustomization.yaml'))
+argo_img = (argo_k['images'] || []).find { |i| i['name'] == 'quay.io/argoproj/argocd' } || {}
+argo_mem = lambda do |kind, name|
+  p = (argo_k['patches'] || []).find { |x| x.dig('target', 'kind') == kind && x.dig('target', 'name') == name }
+  YAML.safe_load(p.to_h['patch'].to_s).to_h.dig('spec', 'template', 'spec', 'containers', 0, 'resources', 'requests', 'memory').to_s
+end
+mi = ->(s) { s =~ /\A(\d+)(Mi|Gi)\z/ ? Regexp.last_match(1).to_i * (Regexp.last_match(2) == 'Gi' ? 1024 : 1) : 0 }
+{
+  "must install exactly ArgoCD #{argo_version}, the version kind runs (Makefile)" =>
+    argo_k['resources'] == ["https://raw.githubusercontent.com/argoproj/argo-cd/#{argo_version}/manifests/install.yaml"],
+  'must install into the argocd namespace' => argo_k['namespace'] == 'argocd',
+  "the ArgoCD image must be pinned: tag #{argo_version} with a sha256 digest" =>
+    argo_img['newTag'] == argo_version && argo_img['digest'].to_s =~ digest,
+  'the application controller needs a memory request of at least 1Gi (it uses about 560 MB on kind; Fargate gives 0.5 GB without one)' =>
+    mi.call(argo_mem.call('StatefulSet', 'argocd-application-controller')) >= 1024,
+  'the repo server needs a memory request of at least 768Mi (it renders the Helm charts)' =>
+    mi.call(argo_mem.call('Deployment', 'argocd-repo-server')) >= 768,
+}.each { |msg, ok| bad << "ArgoCD on EKS: #{msg}" unless ok }
+
 # --- the slice as a whole --------------------------------------------------
 # Every file in the EKS folder must be exactly one Application (the root
 # app applies whatever is there), each name once, each one for this

@@ -1,0 +1,80 @@
+---
+# ArgoCD itself, as installed on EKS. EKS ONLY.
+#
+# NOT synced by ArgoCD (it cannot install itself from nothing). The
+# session bootstrap applies this folder once: `kubectl apply -k`,
+# server-side (scripts/eks-bootstrap.sh).
+#
+# It is the SAME upstream install as on kind (Makefile, ARGOCD_VERSION;
+# ADR-0014) with three changes, each because of Fargate:
+#
+#   1. The application controller asks for 1Gi of memory. Upstream sets
+#      no request, and on Fargate a pod without one gets 0.5 GB. On
+#      kind this pod uses about 560 MB (with 28 apps; measured
+#      2026-12-02). With the request Fargate gives a 2 GB pod.
+#   2. The repo server asks for 768Mi (a 1 GB pod). It is idle at
+#      70 MB, but it renders every Helm chart, and the Crossplane and
+#      Envoy Gateway charts are large.
+#   3. The ArgoCD image is pinned by digest (CLAUDE.md: no floating
+#      tags). The digest is that of the v3.4.5 tag on quay.io, read on
+#      2026-12-02. Redis and Dex stay as upstream pins them (by tag).
+#
+# Cost of 1 and 2: about $0.01 an hour together.
+#
+# `make eks-apps-test` fails if the version here differs from the
+# Makefile's ARGOCD_VERSION.
+#
+# Alternatives rejected:
+#   - `kubectl set resources` after the install: an imperative step
+#     that Git does not show, and the pod would start too small first.
+#   - The ArgoCD Helm chart: a different install path than kind's, to
+#     learn and keep in step (ADR-0014 chose the raw manifests).
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: argocd
+
+resources:
+  - https://raw.githubusercontent.com/argoproj/argo-cd/v3.4.5/manifests/install.yaml
+
+images:
+  - name: quay.io/argoproj/argocd
+    newTag: v3.4.5
+    digest: sha256:224e454cfd8c1818fec3ed17b72b2034c9a3915fa819e1dcccafc753776d446a
+
+patches:
+  - target:
+      group: apps
+      kind: StatefulSet
+      name: argocd-application-controller
+    patch: |-
+      apiVersion: apps/v1
+      kind: StatefulSet
+      metadata:
+        name: argocd-application-controller
+      spec:
+        template:
+          spec:
+            containers:
+              - name: argocd-application-controller
+                resources:
+                  requests:
+                    cpu: 250m
+                    memory: 1Gi
+  - target:
+      group: apps
+      kind: Deployment
+      name: argocd-repo-server
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: argocd-repo-server
+      spec:
+        template:
+          spec:
+            containers:
+              - name: argocd-repo-server
+                resources:
+                  requests:
+                    cpu: 250m
+                    memory: 768Mi

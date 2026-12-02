@@ -185,6 +185,21 @@ aws-down-plan: ## show what the teardown sweep would delete right now (changes n
 down-test: ## unit-test the teardown order and its safety rules (no AWS calls)
 	@bash scripts/tests/aws-down.test.sh
 
+EKS_BOOTSTRAP_ENV = AWS_REGION=$(AWS_REGION) CLUSTER_NAME=$(CLUSTER_NAME) CLUSTER_STACK=ClusterStack \
+	ARGOCD_VERSION=$(ARGOCD_VERSION)
+
+.PHONY: eks-bootstrap
+eks-bootstrap: ## install ArgoCD and the platform slice on the EKS cluster (after aws-up; safe to repeat)
+	@$(EKS_BOOTSTRAP_ENV) scripts/eks-bootstrap.sh
+
+.PHONY: eks-bootstrap-plan
+eks-bootstrap-plan: ## show what the EKS bootstrap would do right now (reads AWS, changes nothing)
+	@$(EKS_BOOTSTRAP_ENV) scripts/eks-bootstrap.sh --plan
+
+.PHONY: bootstrap-test
+bootstrap-test: ## unit-test the EKS bootstrap's order and its safety rules (no AWS, no cluster)
+	@bash scripts/tests/eks-bootstrap.test.sh
+
 .PHONY: aws-extend
 aws-extend: ## move the automatic teardown to HOURS from now (default 1). The timer caps it at 12h after deploy
 	@H=$${HOURS:-1}; \
