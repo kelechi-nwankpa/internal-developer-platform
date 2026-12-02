@@ -128,6 +128,30 @@ exports[`ClusterStack matches the snapshot 1`] = `
         "Ref": "Cluster9EE0221C",
       },
     },
+    "CrossplaneIamProviderRoleArn": {
+      "Description": "IAM role for Crossplane provider-aws-iam. Goes on its ServiceAccount as the eks.amazonaws.com/role-arn annotation.",
+      "Export": {
+        "Name": "TestClusterStack-CrossplaneIamProviderRoleArn",
+      },
+      "Value": {
+        "Fn::GetAtt": [
+          "CrossplaneIamRoleE155E8B3",
+          "Arn",
+        ],
+      },
+    },
+    "CrossplaneS3ProviderRoleArn": {
+      "Description": "IAM role for Crossplane provider-aws-s3. Goes on its ServiceAccount as the eks.amazonaws.com/role-arn annotation.",
+      "Export": {
+        "Name": "TestClusterStack-CrossplaneS3ProviderRoleArn",
+      },
+      "Value": {
+        "Fn::GetAtt": [
+          "CrossplaneS3Role02E82882",
+          "Arn",
+        ],
+      },
+    },
     "ExternalDnsRoleArn": {
       "Description": "IAM role for external-dns. Goes on its ServiceAccount as the eks.amazonaws.com/role-arn annotation.",
       "Export": {
@@ -1260,6 +1284,556 @@ exports[`ClusterStack matches the snapshot 1`] = `
         ],
       },
       "Type": "AWS::IAM::Role",
+    },
+    "CrossplaneBoundary39BFD58E": {
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "applies_to": [
+                "Resource::arn:<AWS::Partition>:s3:::idp-*",
+              ],
+              "id": "AwsSolutions-IAM5",
+              "reason": "The boundary is a ceiling for roles of services that do not exist yet, so bucket names cannot be listed. It is limited to buckets with the idp- prefix. Approved 2026-12-02.",
+            },
+            {
+              "applies_to": [
+                "Resource::arn:<AWS::Partition>:s3:::idp-*/*",
+              ],
+              "id": "AwsSolutions-IAM5",
+              "reason": "Objects in idp- buckets; same reason as the bucket pattern. Approved 2026-12-02.",
+            },
+          ],
+        },
+      },
+      "Properties": {
+        "Description": "Ceiling for roles Crossplane creates: objects in idp- buckets only (ADR-0041)",
+        "ManagedPolicyName": "workload-boundary-idp",
+        "Path": "/",
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "s3:ListBucket",
+                "s3:GetBucketLocation",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":s3:::idp-*",
+                  ],
+                ],
+              },
+              "Sid": "ListWorkloadBuckets",
+            },
+            {
+              "Action": [
+                "s3:GetObject",
+                "s3:PutObject",
+                "s3:DeleteObject",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":s3:::idp-*/*",
+                  ],
+                ],
+              },
+              "Sid": "ReadWriteWorkloadObjects",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+      },
+      "Type": "AWS::IAM::ManagedPolicy",
+    },
+    "CrossplaneIamRoleDefaultPolicy2CCAEB6A": {
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "applies_to": [
+                "Resource::arn:<AWS::Partition>:iam::123456789012:role/idp-*",
+              ],
+              "id": "AwsSolutions-IAM5",
+              "reason": "Crossplane creates one role per service request. Limited to the idp- prefix, and create/change/delete/attach additionally require the permissions boundary. Approved 2026-12-02.",
+            },
+            {
+              "applies_to": [
+                "Resource::arn:<AWS::Partition>:iam::123456789012:policy/idp-*",
+              ],
+              "id": "AwsSolutions-IAM5",
+              "reason": "Crossplane creates one policy per service request. Limited to the idp- prefix; such a policy can only be attached to a role under the boundary. Approved 2026-12-02.",
+            },
+          ],
+        },
+      },
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "iam:GetRole",
+                "iam:ListRolePolicies",
+                "iam:ListAttachedRolePolicies",
+                "iam:ListInstanceProfilesForRole",
+                "iam:ListRoleTags",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":iam::123456789012:role/idp-*",
+                  ],
+                ],
+              },
+              "Sid": "ReadWorkloadRoles",
+            },
+            {
+              "Action": "iam:CreateRole",
+              "Condition": {
+                "StringEquals": {
+                  "iam:PermissionsBoundary": {
+                    "Ref": "CrossplaneBoundary39BFD58E",
+                  },
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":iam::123456789012:role/idp-*",
+                  ],
+                ],
+              },
+              "Sid": "CreateRolesOnlyWithBoundary",
+            },
+            {
+              "Action": [
+                "iam:UpdateAssumeRolePolicy",
+                "iam:UpdateRoleDescription",
+                "iam:DeleteRole",
+              ],
+              "Condition": {
+                "StringEquals": {
+                  "iam:PermissionsBoundary": {
+                    "Ref": "CrossplaneBoundary39BFD58E",
+                  },
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":iam::123456789012:role/idp-*",
+                  ],
+                ],
+              },
+              "Sid": "ChangeOnlyRolesWithBoundary",
+            },
+            {
+              "Action": [
+                "iam:AttachRolePolicy",
+                "iam:DetachRolePolicy",
+              ],
+              "Condition": {
+                "ArnLike": {
+                  "iam:PolicyARN": {
+                    "Fn::Join": [
+                      "",
+                      [
+                        "arn:",
+                        {
+                          "Ref": "AWS::Partition",
+                        },
+                        ":iam::123456789012:policy/idp-*",
+                      ],
+                    ],
+                  },
+                },
+                "StringEquals": {
+                  "iam:PermissionsBoundary": {
+                    "Ref": "CrossplaneBoundary39BFD58E",
+                  },
+                },
+              },
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":iam::123456789012:role/idp-*",
+                  ],
+                ],
+              },
+              "Sid": "AttachOnlyWorkloadPolicies",
+            },
+            {
+              "Action": [
+                "iam:TagRole",
+                "iam:UntagRole",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":iam::123456789012:role/idp-*",
+                  ],
+                ],
+              },
+              "Sid": "TagWorkloadRoles",
+            },
+            {
+              "Action": [
+                "iam:GetPolicy",
+                "iam:GetPolicyVersion",
+                "iam:ListPolicyVersions",
+                "iam:ListPolicyTags",
+                "iam:CreatePolicy",
+                "iam:CreatePolicyVersion",
+                "iam:DeletePolicyVersion",
+                "iam:DeletePolicy",
+                "iam:TagPolicy",
+                "iam:UntagPolicy",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":iam::123456789012:policy/idp-*",
+                  ],
+                ],
+              },
+              "Sid": "ManageWorkloadPolicies",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "CrossplaneIamRoleDefaultPolicy2CCAEB6A",
+        "Roles": [
+          {
+            "Ref": "CrossplaneIamRoleE155E8B3",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "CrossplaneIamRoleE155E8B3": {
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "applies_to": [
+                "Resource::arn:<AWS::Partition>:iam::123456789012:role/idp-*",
+              ],
+              "id": "AwsSolutions-IAM5",
+              "reason": "Crossplane creates one role per service request. Limited to the idp- prefix, and create/change/delete/attach additionally require the permissions boundary. Approved 2026-12-02.",
+            },
+            {
+              "applies_to": [
+                "Resource::arn:<AWS::Partition>:iam::123456789012:policy/idp-*",
+              ],
+              "id": "AwsSolutions-IAM5",
+              "reason": "Crossplane creates one policy per service request. Limited to the idp- prefix; such a policy can only be attached to a role under the boundary. Approved 2026-12-02.",
+            },
+          ],
+        },
+      },
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRoleWithWebIdentity",
+              "Condition": {
+                "StringEquals": {
+                  "Fn::GetAtt": [
+                    "CrossplaneIamTrustConditionsA9ADF296",
+                    "Value",
+                  ],
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Federated": {
+                  "Ref": "ClusterOpenIdConnectProviderE7EB0530",
+                },
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "crossplane provider-aws-iam: roles and policies named idp-* (ADR-0041)",
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "CrossplaneIamTrustConditionsA9ADF296": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "ServiceToken": {
+          "Fn::GetAtt": [
+            "AWSCDKCfnUtilsProviderCustomResourceProviderHandlerCF82AA57",
+            "Arn",
+          ],
+        },
+        "Value": {
+          "Fn::Join": [
+            "",
+            [
+              "{"",
+              {
+                "Fn::Select": [
+                  1,
+                  {
+                    "Fn::Split": [
+                      ":oidc-provider/",
+                      {
+                        "Ref": "ClusterOpenIdConnectProviderE7EB0530",
+                      },
+                    ],
+                  },
+                ],
+              },
+              ":aud":"sts.amazonaws.com","",
+              {
+                "Fn::Select": [
+                  1,
+                  {
+                    "Fn::Split": [
+                      ":oidc-provider/",
+                      {
+                        "Ref": "ClusterOpenIdConnectProviderE7EB0530",
+                      },
+                    ],
+                  },
+                ],
+              },
+              ":sub":"system:serviceaccount:crossplane-system:provider-aws-iam"}",
+            ],
+          ],
+        },
+      },
+      "Type": "Custom::AWSCDKCfnJson",
+      "UpdateReplacePolicy": "Delete",
+    },
+    "CrossplaneS3Role02E82882": {
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "applies_to": [
+                "Resource::arn:<AWS::Partition>:s3:::idp-*",
+              ],
+              "id": "AwsSolutions-IAM5",
+              "reason": "Crossplane creates one bucket per service request; the names are not known in advance. Limited to buckets with the idp- prefix, and no object actions. Approved 2026-12-02.",
+            },
+          ],
+        },
+      },
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Statement": [
+            {
+              "Action": "sts:AssumeRoleWithWebIdentity",
+              "Condition": {
+                "StringEquals": {
+                  "Fn::GetAtt": [
+                    "CrossplaneS3TrustConditions90405BF9",
+                    "Value",
+                  ],
+                },
+              },
+              "Effect": "Allow",
+              "Principal": {
+                "Federated": {
+                  "Ref": "ClusterOpenIdConnectProviderE7EB0530",
+                },
+              },
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "Description": "crossplane provider-aws-s3: buckets named idp-* (ADR-0041)",
+      },
+      "Type": "AWS::IAM::Role",
+    },
+    "CrossplaneS3RoleDefaultPolicy63A00A8F": {
+      "Metadata": {
+        "cdk_nag": {
+          "rules_to_suppress": [
+            {
+              "applies_to": [
+                "Resource::arn:<AWS::Partition>:s3:::idp-*",
+              ],
+              "id": "AwsSolutions-IAM5",
+              "reason": "Crossplane creates one bucket per service request; the names are not known in advance. Limited to buckets with the idp- prefix, and no object actions. Approved 2026-12-02.",
+            },
+          ],
+        },
+      },
+      "Properties": {
+        "PolicyDocument": {
+          "Statement": [
+            {
+              "Action": [
+                "s3:ListBucket",
+                "s3:GetBucketPolicy",
+                "s3:GetBucketAcl",
+                "s3:GetBucketCORS",
+                "s3:GetBucketWebsite",
+                "s3:GetBucketVersioning",
+                "s3:GetAccelerateConfiguration",
+                "s3:GetBucketRequestPayment",
+                "s3:GetBucketLogging",
+                "s3:GetLifecycleConfiguration",
+                "s3:GetReplicationConfiguration",
+                "s3:GetEncryptionConfiguration",
+                "s3:GetBucketObjectLockConfiguration",
+                "s3:GetBucketPublicAccessBlock",
+                "s3:ListTagsForResource",
+                "s3:GetBucketTagging",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":s3:::idp-*",
+                  ],
+                ],
+              },
+              "Sid": "ReadBucketSettings",
+            },
+            {
+              "Action": [
+                "s3:CreateBucket",
+                "s3:DeleteBucket",
+                "s3:TagResource",
+                "s3:UntagResource",
+                "s3:PutBucketTagging",
+                "s3:PutBucketPublicAccessBlock",
+                "s3:PutBucketVersioning",
+                "s3:PutEncryptionConfiguration",
+              ],
+              "Effect": "Allow",
+              "Resource": {
+                "Fn::Join": [
+                  "",
+                  [
+                    "arn:",
+                    {
+                      "Ref": "AWS::Partition",
+                    },
+                    ":s3:::idp-*",
+                  ],
+                ],
+              },
+              "Sid": "ManageBuckets",
+            },
+          ],
+          "Version": "2012-10-17",
+        },
+        "PolicyName": "CrossplaneS3RoleDefaultPolicy63A00A8F",
+        "Roles": [
+          {
+            "Ref": "CrossplaneS3Role02E82882",
+          },
+        ],
+      },
+      "Type": "AWS::IAM::Policy",
+    },
+    "CrossplaneS3TrustConditions90405BF9": {
+      "DeletionPolicy": "Delete",
+      "Properties": {
+        "ServiceToken": {
+          "Fn::GetAtt": [
+            "AWSCDKCfnUtilsProviderCustomResourceProviderHandlerCF82AA57",
+            "Arn",
+          ],
+        },
+        "Value": {
+          "Fn::Join": [
+            "",
+            [
+              "{"",
+              {
+                "Fn::Select": [
+                  1,
+                  {
+                    "Fn::Split": [
+                      ":oidc-provider/",
+                      {
+                        "Ref": "ClusterOpenIdConnectProviderE7EB0530",
+                      },
+                    ],
+                  },
+                ],
+              },
+              ":aud":"sts.amazonaws.com","",
+              {
+                "Fn::Select": [
+                  1,
+                  {
+                    "Fn::Split": [
+                      ":oidc-provider/",
+                      {
+                        "Ref": "ClusterOpenIdConnectProviderE7EB0530",
+                      },
+                    ],
+                  },
+                ],
+              },
+              ":sub":"system:serviceaccount:crossplane-system:provider-aws-s3"}",
+            ],
+          ],
+        },
+      },
+      "Type": "Custom::AWSCDKCfnJson",
+      "UpdateReplacePolicy": "Delete",
     },
     "CustomAWSCDKOpenIdConnectProviderCustomResourceProviderHandlerF2C543E0": {
       "DependsOn": [

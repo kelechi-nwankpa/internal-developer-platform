@@ -636,7 +636,7 @@ comes first.
 | 3 | Load balancer | Host ports on kind | AWS Load Balancer Controller + IAM role | **Built, not yet run** (3a role, 3b install, 3c Gateway, 3d teardown test; ADR-0036/0037, ADR-0033 update) |
 | 4 | Certificates | Self-signed | Let's Encrypt, DNS-01 through Route53 | **In progress** (4a role, 4b install and issuers, 4c certificate built; 4d fixed nameservers built and rehearsed on AWS 2026-11-29; ADR-0038, ADR-0039, ADR-0017 update). Issuance itself waits for the session |
 | 5 | DNS | In-memory provider | Route53 provider + IAM role | **Built** (5a role, ADR-0040; 5b app and bootstrap ServiceAccount). The first real record waits for the session |
-| 6 | Crossplane | MinIO only | provider-aws, IAM limited to `idp-*` | **In progress** (6a Composition: `idp-` names and a permissions boundary, ADR-0041; 6b roles and 6c install to do) |
+| 6 | Crossplane | MinIO only | provider-aws, IAM limited to `idp-*` | **In progress** (6a Composition: `idp-` names and a permissions boundary; 6b the providers' roles and the boundary; ADR-0041. 6c install to do) |
 | 7 | Install path | One root app (kind) | A smaller root app for EKS | To do |
 
 Then: a session runbook with every command, its expected output and the
@@ -976,6 +976,29 @@ ADR-0041).**
   the boundary on every role. Removing either on purpose fails it.
 - Open for 6b: AWS will not delete a boundary policy while a role
   uses it, so a leftover role must not be able to block the timer.
+
+**6b — the providers' IAM roles and the boundary (built 2026-12-02,
+ADR-0041).**
+
+- `infra/lib/crossplane-roles.ts`: the boundary policy and one role
+  per provider. The S3 provider manages `idp-` buckets and cannot
+  touch objects. The IAM provider manages `idp-` roles and policies.
+- The IAM provider can create a role only with the boundary on it, and
+  can change, delete or attach to a role only while it carries the
+  boundary. It cannot set or remove a boundary.
+- Found on the way: `IamStack`'s `idp-github-deploy` role matches
+  `role/idp-*` and has no boundary. The "only while it carries the
+  boundary" condition keeps the provider away from it.
+- The action lists were read from the providers' source, not guessed:
+  the S3 provider reads 16 bucket settings on every reconcile and one
+  denied read fails the bucket.
+- Five cdk-nag exceptions for the `idp-*` patterns (approved by the
+  owner 2026-12-02). `role/*`, `s3:::*` and `s3:*` on purpose each
+  fail `cdk synth`.
+- The timer question from 6a: a leftover role makes the boundary's
+  deletion fail, but nothing depends on the boundary, so the cluster
+  is still deleted. What stays is free and the audit reports it.
+- Not proven until the session: that AWS accepts all of this.
 
 ### Before the session
 
