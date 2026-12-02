@@ -637,7 +637,7 @@ comes first.
 | 4 | Certificates | Self-signed | Let's Encrypt, DNS-01 through Route53 | **In progress** (4a role, 4b install and issuers, 4c certificate built; 4d fixed nameservers built and rehearsed on AWS 2026-11-29; ADR-0038, ADR-0039, ADR-0017 update). Issuance itself waits for the session |
 | 5 | DNS | In-memory provider | Route53 provider + IAM role | **Built** (5a role, ADR-0040; 5b app and bootstrap ServiceAccount). The first real record waits for the session |
 | 6 | Crossplane | MinIO only | provider-aws, IAM limited to `idp-*` | **Built** (6a Composition: `idp-` names and a permissions boundary; 6b the providers' roles and the boundary; 6c install on EKS; ADR-0041). The first real bucket waits for the session |
-| 7 | Install path | One root app (kind) | A smaller root app for EKS | **In progress** (7a Envoy Gateway and 7b the demo service on EKS built; 7c root app, 7d bootstrap script to do) |
+| 7 | Install path | One root app (kind) | A smaller root app for EKS | **In progress** (7a Envoy Gateway, 7b the demo service and 7c the root app built; 7d bootstrap script to do) |
 
 Then: a session runbook with every command, its expected output and the
 abort point for each step.
@@ -1075,6 +1075,24 @@ the EKS root app, 7d the bootstrap script.
 - Cost: two small Fargate pods, about $0.025 an hour together.
 - Not pinned by digest: the tag is written by the service's CI
   (`sha-<commit>`). Nothing on EKS verifies its signature.
+
+**7c — the EKS root app (built 2026-12-02).**
+
+- `platform/argocd/root-app-eks.yaml`: installs the nine apps in
+  `apps-eks/` and nothing else. The kind root reads `apps/`; neither
+  reads the other's folder.
+- No ordering between the apps: each retries until what it needs is
+  there.
+- It keeps the finalizer, so deleting it deletes the children and
+  lets the controllers remove their AWS resources before the cluster
+  goes.
+- `make eks-apps-test` now also checks the slice as a whole: every
+  file in `apps-eks/` is exactly one app, each name once, each syncs
+  by itself, and every Fargate namespace is used. Eight deliberate
+  mistakes were each caught.
+- For 7d: ArgoCD's application controller uses about 560 MB on kind
+  (with 28 apps) and the stock install sets no memory request, so on
+  Fargate it would get a 0.5 GB pod. The bootstrap must give it more.
 
 ### Before the session
 

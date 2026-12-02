@@ -33,6 +33,24 @@ src = kind_root.dig('spec', 'source') || {}
 bad << "kind root app reads #{src['path']}, expected platform/argocd/apps" unless src['path'] == 'platform/argocd/apps'
 bad << 'kind root app recurses; it would pick up EKS-only apps' if src.dig('directory', 'recurse')
 
+# --- the EKS root app reads the EKS folder and nothing else ------------
+eks_root = YAML.safe_load(read.call('platform/argocd/root-app-eks.yaml'))
+esrc = eks_root.dig('spec', 'source') || {}
+{
+  "reads #{esrc['path'].inspect}, expected platform/argocd/apps-eks" => esrc['path'] == 'platform/argocd/apps-eks',
+  'must have one source only (a second source could pull in kind apps)' => !eks_root['spec'].key?('sources'),
+  'recurses; it would pick up files that are not apps' => !esrc.dig('directory', 'recurse'),
+  'must read the same repository and revision as the kind root app' =>
+    esrc['repoURL'] == src['repoURL'] && esrc['targetRevision'] == src['targetRevision'],
+  'must be the Application argocd/root' =>
+    eks_root['kind'] == 'Application' && eks_root.dig('metadata', 'name') == 'root' && eks_root.dig('metadata', 'namespace') == 'argocd',
+  'must install into the argocd namespace on this cluster' =>
+    eks_root.dig('spec', 'destination') == { 'server' => 'https://kubernetes.default.svc', 'namespace' => 'argocd' },
+  'must keep the finalizer (deleting it must delete the children, so controllers can remove their AWS resources)' =>
+    (eks_root.dig('metadata', 'finalizers') || []).include?('resources-finalizer.argocd.argoproj.io'),
+  'must prune and self-heal' => eks_root.dig('spec', 'syncPolicy', 'automated') == { 'prune' => true, 'selfHeal' => true },
+}.each { |msg, ok| bad << "EKS root app: #{msg}" unless ok }
+
 # --- every EKS app -----------------------------------------------------
 files = Dir[File.join(root, 'platform/argocd/apps-eks/*.yaml')].sort
 abort 'no EKS apps found' if files.empty?
@@ -516,6 +534,33 @@ bad << 'crossplane environment: must be the EnvironmentConfig idp-cluster (the S
 bad << 'crossplane environment: data must be exactly oidcProviderArn with the placeholder __OIDC_PROVIDER_ARN__' unless
   env_cfg['data'] == { 'oidcProviderArn' => '__OIDC_PROVIDER_ARN__' }
 bad << 'crossplane environment: contains something that looks like an AWS account id' if env_text =~ /\b\d{12}\b/
+
+# --- the slice as a whole --------------------------------------------------
+# Every file in the EKS folder must be exactly one Application (the root
+# app applies whatever is there), each name once, each one for this
+# cluster, and every Fargate namespace must be used by something.
+app_names = []
+files.each do |f|
+  docs = YAML.load_stream(File.read(f)).compact
+  bad << "#{File.basename(f)}: must contain exactly one Application and nothing else" unless
+    docs.size == 1 && docs[0]['kind'] == 'Application'
+  docs.each do |a|
+    next unless a['kind'] == 'Application'
+
+    app_names << a.dig('metadata', 'name')
+    bad << "#{File.basename(f)}: Application must live in the argocd namespace" unless a.dig('metadata', 'namespace') == 'argocd'
+    bad << "#{File.basename(f)}: must deploy to this cluster (https://kubernetes.default.svc)" unless
+      a.dig('spec', 'destination', 'server') == 'https://kubernetes.default.svc'
+    bad << "#{File.basename(f)}: must sync automatically with prune and self-heal (nobody clicks Sync in a billed session)" unless
+      a.dig('spec', 'syncPolicy', 'automated') == { 'prune' => true, 'selfHeal' => true }
+  end
+end
+app_names.group_by { |n| n }.each { |n, c| bad << "EKS slice: Application #{n} is defined #{c.size} times" if c.size > 1 }
+bad << 'EKS slice: an app is named root; it would replace the root app' if app_names.include?('root')
+used = apps.values.map { |a| a.dig('spec', 'destination', 'namespace') }.uniq + ['argocd']
+(fargate - used).each do |ns|
+  bad << "EKS slice: namespace #{ns} has a Fargate profile but no app uses it (a leftover, or a missing app)"
+end
 
 if bad.empty?
   puts "eks-apps-test: OK (#{files.size} app(s), #{fargate.size} Fargate namespaces)"

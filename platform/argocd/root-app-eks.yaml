@@ -1,0 +1,71 @@
+---
+# The "root" Application for EKS: installs everything in
+# platform/argocd/apps-eks/ and nothing else.
+#
+# On kind the root app reads platform/argocd/apps/ (28 apps: Backstage,
+# Vault, monitoring and the rest). EKS runs a slice of that, chosen in
+# Phase 9 gap 2: only what a session needs to prove the AWS-specific
+# parts. The two roots never read each other's folder; `make
+# eks-apps-test` checks both directions.
+#
+# What the slice is (one file each in apps-eks/):
+#   aws-load-balancer-controller   creates the load balancer
+#   envoy-gateway, gateway         the edge proxy and its Gateway
+#   cert-manager, -issuers         the Let's Encrypt certificate
+#   external-dns                   hostnames in Route53
+#   crossplane, -providers         buckets and their IAM roles
+#   platform-hello                 the demo service that uses all of it
+#
+# The session bootstrap applies this file after it has installed ArgoCD
+# and created the ServiceAccounts that carry IAM roles (ADR-0037). It
+# is the documented-runbook exception to "no kubectl apply on a real
+# cluster", the same as on kind.
+#
+# No ordering between the apps: each one retries until what it needs
+# is there. On Fargate every pod takes about a minute to start, so
+# strict ordering would add minutes while the cluster bills.
+#
+# The finalizer matters for teardown: deleting this app makes ArgoCD
+# delete the children and what they created, which lets the
+# controllers remove their AWS resources (the load balancer, DNS
+# records, buckets) before the cluster goes. `make aws-down` sweeps
+# whatever is left.
+#
+# Alternatives rejected:
+#   - One root with the kind folder and an exclude list: one missed
+#     exclude and Backstage or Vault starts on Fargate, in a namespace
+#     with no profile, and hangs.
+#   - An ApplicationSet with a per-cluster generator: the right tool
+#     for many clusters. For one cluster that lives three hours it is
+#     templating with nothing to template (ADR-0037, option C).
+#
+# See: docs/adr/0015-argocd-app-of-apps-pattern.md
+
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+
+  source:
+    repoURL: https://github.com/kelechi-nwankpa/internal-developer-platform.git
+    targetRevision: HEAD
+    path: platform/argocd/apps-eks
+    # No `directory.recurse`: see root-app.yaml for why it is left out
+    # and not set to false.
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
