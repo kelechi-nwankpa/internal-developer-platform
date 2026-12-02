@@ -309,6 +309,32 @@ bad << 'external-dns bootstrap: role-arn must be the placeholder, not a real ARN
   ed_boot_sa.dig('metadata', 'annotations', 'eks.amazonaws.com/role-arn') == '__EXTERNAL_DNS_ROLE_ARN__'
 bad << 'external-dns bootstrap: contains something that looks like an AWS account id' if ed_boot_text =~ /\b\d{12}\b/
 
+# --- Envoy Gateway on EKS ------------------------------------------------
+# A copy of the kind app; only the image pin and the retries may differ.
+if (eg = apps['envoy-gateway'])
+  kind_eg = YAML.safe_load(read.call('platform/argocd/apps/envoy-gateway.yaml'))
+  v = eg.dig('spec', 'source', 'helm', 'valuesObject') || {}
+  kind_v = kind_eg.dig('spec', 'source', 'helm', 'valuesObject') || {}
+  rev = eg.dig('spec', 'source', 'targetRevision').to_s
+  strip = lambda do |a|
+    a = Marshal.load(Marshal.dump(a))
+    a['spec']['source']['helm']['valuesObject'].delete('global')
+    a['spec']['syncPolicy'].delete('retry')
+    a
+  end
+  {
+    'differs from the kind app in more than the image pin and the retries' => strip.call(eg) == strip.call(kind_eg),
+    'the kind app now sets `global` values; compare the two files by hand and update this rule' => !kind_v.key?('global'),
+    'only the controller image may be set under `global`' =>
+      v['global'] == { 'images' => { 'envoyGateway' => { 'image' => v.dig('global', 'images', 'envoyGateway', 'image') } } },
+    "the controller image must be docker.io/envoyproxy/gateway:v#{rev} with a sha256 digest" =>
+      v.dig('global', 'images', 'envoyGateway', 'image').to_s =~
+        %r{\Adocker\.io/envoyproxy/gateway:v#{Regexp.escape(rev)}@sha256:[0-9a-f]{64}\z},
+  }.each { |msg, ok| bad << "envoy-gateway: #{msg}" unless ok }
+else
+  bad << 'envoy-gateway: Application not found'
+end
+
 # --- Crossplane on EKS ---------------------------------------------------
 # The providers hold the right to create IAM roles (ADR-0041). Their
 # ServiceAccount names must be the ones the roles trust, and nothing

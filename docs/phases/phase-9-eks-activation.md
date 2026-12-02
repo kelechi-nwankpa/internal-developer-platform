@@ -637,7 +637,7 @@ comes first.
 | 4 | Certificates | Self-signed | Let's Encrypt, DNS-01 through Route53 | **In progress** (4a role, 4b install and issuers, 4c certificate built; 4d fixed nameservers built and rehearsed on AWS 2026-11-29; ADR-0038, ADR-0039, ADR-0017 update). Issuance itself waits for the session |
 | 5 | DNS | In-memory provider | Route53 provider + IAM role | **Built** (5a role, ADR-0040; 5b app and bootstrap ServiceAccount). The first real record waits for the session |
 | 6 | Crossplane | MinIO only | provider-aws, IAM limited to `idp-*` | **Built** (6a Composition: `idp-` names and a permissions boundary; 6b the providers' roles and the boundary; 6c install on EKS; ADR-0041). The first real bucket waits for the session |
-| 7 | Install path | One root app (kind) | A smaller root app for EKS | To do |
+| 7 | Install path | One root app (kind) | A smaller root app for EKS | **In progress** (7a Envoy Gateway on EKS built; 7b demo service, 7c root app, 7d bootstrap script to do) |
 
 Then: a session runbook with every command, its expected output and the
 abort point for each step.
@@ -1031,6 +1031,25 @@ ADR-0041).**
 - Not proven until the session: that Crossplane keeps the role ARN on
   a ServiceAccount it adopts (read in its source, not run), and a
   bucket request end to end.
+
+#### Gap 7 — install path (in progress)
+
+What is still missing before a cluster can be brought up from nothing.
+Four tasks: 7a Envoy Gateway on EKS, 7b the demo service on EKS, 7c
+the EKS root app, 7d the bootstrap script.
+
+**7a — Envoy Gateway on EKS (built 2026-12-02).**
+
+- The Gateway on EKS (gap 3c) needs its controller, and `apps-eks/`
+  had none.
+- `platform/argocd/apps-eks/envoy-gateway.yaml`: a copy of the kind
+  app with the controller image pinned by digest and retries for
+  Fargate's slow pod starts.
+- `make eks-apps-test` fails if the copy differs from the kind app in
+  anything else. Five deliberate mistakes were each caught. The chart
+  renders with the digest on the controller and its certificate job.
+- Known gap: the Envoy proxy image is pinned by version tag, not by
+  digest, on both clusters.
 
 ### Before the session
 

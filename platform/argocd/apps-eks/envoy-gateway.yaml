@@ -1,0 +1,92 @@
+---
+# Envoy Gateway on EKS. EKS ONLY: the kind cluster uses
+# platform/argocd/apps/envoy-gateway.yaml and never reads this folder.
+#
+# Envoy Gateway is the controller that turns Gateway and HTTPRoute
+# objects into a running proxy (ADR-0033). Read the kind file for what
+# each setting means. This is the same chart, version and settings.
+# `make eks-apps-test` fails if they differ in anything but the two
+# points below.
+#
+#   1. The controller image is pinned by digest (CLAUDE.md: no floating
+#      tags). The digest is that of the v1.9.4 tag on docker.io, read
+#      on 2026-12-02. Update it together with targetRevision.
+#   2. Retries, because a Fargate pod takes about a minute to start.
+#
+# What makes the proxy itself fit EKS (a load balancer instead of host
+# ports) is not here but in platform/gateway-eks/envoyproxy.yaml.
+#
+# WHY a copy and not the kind file read twice: the EKS root app reads
+# one folder, and every app in it pins its image by digest. The price
+# is two files to keep alike, which the test enforces.
+#
+# Known gap: the Envoy proxy image itself (started by this controller)
+# is pinned by version tag, not by digest, on both clusters.
+#
+# See: docs/adr/0033-edge-routing-via-gateway-api.md
+
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: envoy-gateway
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+    argocd.argoproj.io/compare-options: ServerSideDiff=true
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+
+  source:
+    repoURL: docker.io/envoyproxy
+    chart: gateway-helm
+    targetRevision: 1.9.4
+    helm:
+      valuesObject:
+        global:
+          images:
+            envoyGateway:
+              image: docker.io/envoyproxy/gateway:v1.9.4@sha256:defcc385af0998a5e879d56c2760825cd6f107b2ddd62002166c3731f8173164
+
+        commonLabels:
+          app.kubernetes.io/part-of: platform-edge
+
+        config:
+          envoyGateway:
+            gateway:
+              controllerName: gateway.envoyproxy.io/gatewayclass-controller
+            provider:
+              type: Kubernetes
+              kubernetes:
+                deploy:
+                  type: GatewayNamespace
+            logging:
+              level:
+                default: info
+
+        deployment:
+          replicas: 1
+
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: envoy-gateway-system
+
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    managedNamespaceMetadata:
+      labels:
+        pod-security.kubernetes.io/enforce: restricted
+        pod-security.kubernetes.io/audit: restricted
+        pod-security.kubernetes.io/warn: restricted
+    retry:
+      limit: 10
+      backoff:
+        duration: 15s
+        factor: 2
+        maxDuration: 3m
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true
