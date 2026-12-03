@@ -41,13 +41,21 @@ make eks-apps-test bootstrap-test down-test audit-test timer-test
 # The certificate must start on Let's Encrypt staging.
 grep 'name: letsencrypt' platform/gateway-eks/certificate.yaml   # expect: letsencrypt-staging
 
-# The delegation: Namecheap must still hand out the four fixed nameservers.
-dig NS idp.seniormankelz.dev +short    # expect: four awsdns names
+# The delegation: Namecheap must still point at the four fixed nameservers.
+# There is no zone yet, so those nameservers refuse the question and the
+# answer is an error. That error is the pass.
+dig NS idp.seniormankelz.dev | grep 'status:'   # expect: SERVFAIL
 
 # AWS: logged in, and nothing left from before.
 aws sts get-caller-identity --query Arn --output text
 make aws-audit                # expect: "Clean: nothing billing, nothing left over."
 ```
+
+`NXDOMAIN` instead of `SERVFAIL` means the NS records are gone at
+Namecheap: stop and follow [dns-delegation.md](dns-delegation.md)
+after step 1 has created the zone. (Checked 2026-12-02: `SERVFAIL`,
+and a public resolver named the four fixed nameservers as the ones
+that refused.)
 
 Also:
 
@@ -76,7 +84,12 @@ Check:
 
 ```bash
 make aws-status               # every stack CREATE_COMPLETE or UPDATE_COMPLETE
+dig NS idp.seniormankelz.dev +short   # now expect: four awsdns names
 ```
+
+The zone exists now, so the same question that failed in step 0 gets
+an answer. A resolver may repeat the old error for a few minutes; try
+`dig @8.8.8.8` as well before worrying.
 
 | If | Then |
 |---|---|

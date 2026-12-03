@@ -9,7 +9,7 @@ Follow this **once**. Since ADR-0039 the zone is created on four fixed nameserve
 Any of:
 
 - Freshly deployed `DnsStack` — need to make `idp.seniormankelz.dev` resolvable.
-- `dig NS idp.seniormankelz.dev` returns nothing or the apex's nameservers (means delegation didn't take yet or was undone).
+- `dig NS idp.seniormankelz.dev` reports `NXDOMAIN` or the apex's nameservers (means delegation didn't take yet or was undone). `SERVFAIL` with no answer is different and normal between sessions: the NS records are in place, but the zone they point at is deleted (seen 2026-12-02).
 - ExternalDNS logs show `HostedZoneId not found` — usually a stale NS record from a previous zone.
 
 ## Impact
