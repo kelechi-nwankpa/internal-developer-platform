@@ -1216,6 +1216,13 @@ What it found (all to fix at $0):
 2. **`platform-hello` waited about 5 minutes.** It retried five times
     until Crossplane's providers had installed the `ObjectBucket`
     type.
+    **Decided 2026-12-04: left as it is.** The app retries by design
+    (15 s, doubling, at most 3 min between tries). The longest
+    avoidable wait is one 3-minute gap, about $0.01 of session time.
+    Shorter gaps would use up the 15 tries sooner, and an app that
+    runs out of tries needs a manual sync, which is worse. Ordering
+    the apps with sync waves needs ArgoCD to judge the health of
+    Applications, which is extra configuration for the same $0.01.
 3. **The sweep plan lists `idp-github-deploy`**, a role that belongs
     to `IamStack`. No harm was seen; why it is listed is not yet
     checked.
