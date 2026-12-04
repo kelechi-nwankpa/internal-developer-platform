@@ -5,9 +5,11 @@ EKS, prove the AWS-specific parts, tear it down, and prove nothing is
 left. Planned length: **3 hours**. Planned cost: **about $2.30**
 including VAT ([COST.md](../COST.md)).
 
-**Status: not yet run.** Every step below was built and tested offline
-(Phase 9 gaps 1 to 7). The first real run is expected to find things.
-Write what happens next to each step, and fix this file afterwards.
+**Status: run once, on 2026-12-03.** Every step passed on the first
+try in 1 hour 38 minutes; the result is in the
+[Phase 9 log](../phases/phase-9-eks-activation.md). Times below are
+from that run. The "if / then" rows are still mostly predictions:
+only the boundary row in step 9 has happened.
 
 ## The rules of the session
 
@@ -65,7 +67,7 @@ Also:
   the bootstrap uses its own kubeconfig file.
 - You have three hours without interruption.
 
-## Step 1 — deploy the AWS side (about 25 minutes)
+## Step 1 — deploy the AWS side (about 30 minutes)
 
 ```bash
 date -u                       # write it down: the clock starts now
@@ -78,7 +80,7 @@ make aws-up
 - CDK asks for approval when a stack adds IAM permissions. Read what
   it shows, then answer `y`.
 - The cluster takes about 12 minutes, the three Fargate profiles a few
-  minutes each.
+  minutes each. CDK prints little while it waits; that is not a hang.
 
 Check:
 
@@ -97,7 +99,7 @@ an answer. A resolver may repeat the old error for a few minutes; try
 | A stack fails to create | `make aws-down`, then read the CloudFormation events. Do not retry while it bills. |
 | `DnsStack` fails with "conflicting delegation" | A zone with our name is on the fixed nameservers already. `make aws-audit` shows it. |
 
-## Step 2 — bootstrap the cluster (about 10 minutes)
+## Step 2 — bootstrap the cluster (about 4 minutes)
 
 ```bash
 make eks-bootstrap-plan       # reads AWS, changes nothing; read it
@@ -119,7 +121,7 @@ kubectl config current-context    # expect: idp-eks
 | "Crossplane was not installed in time" | Go to step 3, find what the `crossplane` app is waiting for, then run `make eks-bootstrap` again. |
 | "BOOTSTRAP NOT VERIFIED" | A ServiceAccount lost its role. Run it again. Twice the same: stop and tear down. |
 
-## Step 3 — watch the slice come up (about 15 minutes)
+## Step 3 — watch the slice come up (about 10 minutes)
 
 ```bash
 kubectl -n argocd get applications
@@ -137,6 +139,7 @@ ten minutes.
 | A pod restarts with `OOMKilled` | Its memory request is too small for Fargate. Note which pod; this is a fix for after the session. |
 | An app has stopped retrying | `kubectl -n argocd patch application <name> --type merge -p '{"operation":{"sync":{}}}'` starts one sync. Never refresh all apps at once. |
 | `platform-hello` pods show `CreateContainerConfigError` | Normal until step 7's bucket is ready: the pod waits for its Secret. |
+| `platform-hello` is `OutOfSync` / `Missing` with "could not find platform.idp.io/ObjectBucket" | Normal for about 5 minutes: it retries until Crossplane's providers are installed. |
 
 ## Step 4 — the load balancer
 
@@ -245,7 +248,7 @@ For the phase log and the portfolio. Take these before tearing down;
 they cannot be taken afterwards.
 
 - `kubectl -n argocd get applications` with all ten healthy.
-- The browser showing `https://platform-hello.idp.seniormankelz.dev/hello` with a valid padlock.
+- The browser showing `https://platform-hello.idp.seniormankelz.dev/hello`. Chrome has no padlock any more: click the icon left of the address and capture "Connection is secure" and "Certificate is valid".
 - The Secret's key names from step 7.
 - The IAM console: one `idp-…` role with its permissions boundary.
 - `kubectl get pods -A -o wide` (every pod on its own Fargate node).
@@ -253,7 +256,7 @@ they cannot be taken afterwards.
 
 Account ids show in the AWS console. Crop or blur them.
 
-## Step 9 — tear down (about 25 minutes)
+## Step 9 — tear down (about 32 minutes)
 
 Start this no later than 2 hours 30 minutes after step 1.
 
@@ -270,7 +273,9 @@ destroys the other stacks, and runs the audit. It must end with
 | If | Then |
 |---|---|
 | "TEARDOWN NOT VERIFIED" | Read the audit lines above it. Run `make aws-down` again; it is safe to repeat. Do not close the laptop until it is verified. |
-| `ClusterStack` ends "delete failed" on the boundary policy | A Crossplane-made role still used it. The second run deletes the role first and then succeeds. |
+| `ClusterStack` ends "delete failed" on the boundary policy | Seen on 2026-12-03. A Crossplane-made role still used it. Do nothing: the script continues, the sweep deletes the role, and the same run ends verified. |
+| The terminal shows nothing for 10 minutes during step 1/4 | Normal: the Fargate profiles go one at a time, then the cluster. `make aws-status` in a second terminal shows the progress. |
+| The audit lists "free leftovers" (NAT gateway, endpoints, keys) | AWS's tag listing lags. The NAT gateway must say `deleted` in `aws ec2 describe-nat-gateways`; keys are pending deletion for 7 days. |
 | You are out of time | `make aws-extend HOURS=1` moves the timer. It cannot go past 12 hours after the deploy. |
 
 Stays in AWS on purpose: `CostStack`, `CDKToolkit`,

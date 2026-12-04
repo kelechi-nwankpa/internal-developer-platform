@@ -1162,6 +1162,71 @@ commit (staging to production certificate).
   load-balancer controller's names and tags match what the teardown
   sweep expects; `make aws-down` ends "complete and verified".
 
+### The session — result (2026-12-03)
+
+Run once, from 22:32 UTC to 00:10 UTC: 1 hour 38 minutes against 3
+planned. Every step of the runbook passed on the first try, and no
+controller got an `AccessDenied`. Evidence is in
+[phase-9-evidence/](phase-9-evidence/).
+
+| Time (UTC) | Minute | What |
+|---|---|---|
+| 22:32 | 0 | `make aws-up`; preflight passed ($27.22 spent, $4 reserved) |
+| 23:02 | 29 | Six stacks deployed; `dig` returns the four fixed nameservers with no change at Namecheap |
+| 23:06 | 34 | `make eks-bootstrap` ends "Bootstrap complete and verified" |
+| 23:16 | 44 | Eight of nine apps healthy; load balancer active; staging certificate issued |
+| 23:17 | 45 | Bucket, role, policy and settings ready about 15 seconds after the request synced |
+| 23:18 | 45 | First `/hello`: an object written to the bucket and read back |
+| 23:20 | 48 | The one planned commit (`d56a641`): issuer to production |
+| 23:25 | 52 | Production certificate served; `/hello` passes with certificate checking on |
+| 23:38 | 66 | `make aws-down` started |
+| 00:10 | 98 | "Teardown complete and verified" |
+
+What it proved, on real AWS:
+
+- **The three narrow IAM designs work as written.** cert-manager
+  ([ADR-0038](../adr/0038-cert-manager-role-limited-to-challenge-records.md)),
+  external-dns
+  ([ADR-0040](../adr/0040-external-dns-role-limited-to-hostname-records.md))
+  and Crossplane
+  ([ADR-0041](../adr/0041-crossplane-aws-limited-by-name-prefix-and-boundary.md))
+  each did their job with the permissions they were given.
+- **No stored key.** The bucket Secret holds `AWS_REGION`,
+  `AWS_ROLE_ARN` and `BUCKET_NAME` only. The role Crossplane made
+  carries the boundary `workload-boundary-idp`.
+- **Fixed nameservers.** A new zone came up on the same four
+  nameservers ([ADR-0039](../adr/0039-fixed-nameservers-via-reusable-delegation-set.md)).
+- **The bootstrap** ([ADR-0037](../adr/0037-session-identities-enter-at-bootstrap.md)):
+  Crossplane kept the role on the ServiceAccounts made before it.
+- **The teardown** found and removed everything the controllers made:
+  the load balancer `k8s-gateway-edge-…`, two target groups, three
+  security groups, four DNS records, the bucket, the role and the
+  policy. Its tags were the ones the sweep was written for.
+
+What it found (all to fix at $0):
+
+1. **`ClusterStack` fails to delete once.** The boundary policy cannot
+    be deleted while the role Crossplane made still uses it. The
+    script continued, the sweep removed the role, and the same run
+    ended verified, but the role should go before the boundary.
+2. **`platform-hello` waited about 5 minutes.** It retried five times
+    until Crossplane's providers had installed the `ObjectBucket`
+    type.
+3. **The sweep plan lists `idp-github-deploy`**, a role that belongs
+    to `IamStack`. No harm was seen; why it is listed is not yet
+    checked.
+4. **The audit shows seven "free leftovers" right after teardown.**
+    Checked by hand: the NAT gateway was deleted, the endpoints and
+    flow log were gone, the three keys were pending deletion. AWS's
+    tag listing lags.
+5. **Not checked:** whether the teardown timer disarmed itself after
+    a manual teardown.
+
+Not proven: load, high availability, upgrades, a second session, or
+the timer's own teardown path. Cost: estimated under $1; the real
+figure goes into [COST.md](../COST.md) from Cost Explorer after
+2026-12-07, together with a look for a delegation set line.
+
 ## See also
 
 - [ADR-0033](../adr/0033-edge-routing-via-gateway-api.md) — edge routing via the Gateway API
