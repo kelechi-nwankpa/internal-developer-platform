@@ -1,8 +1,9 @@
 # Phase 9 — EKS activation + cost, DR, ops
 
-**Status:** 🚧 In progress. Everything that costs $0 is built and tested on
-kind first. The live EKS session waits until the budget cap is raised
-(owner's decision, see `docs/COST.md`).
+**Status:** ✅ Complete, 2026-12-04. Wave 1 ($0 work on kind) and Wave 2
+(one live EKS session, 2026-12-03, torn down the same night) are done.
+One item is open: the session's real cost, read from Cost Explorer
+after 2026-12-07 (see `docs/COST.md`).
 
 ## Business problem
 
@@ -1231,18 +1232,184 @@ What it found (all to fix at $0):
     deleted a role CloudFormation owns; `IamStack` was destroyed right
     after, which hid it. The sweep now also requires the permissions
     boundary, which only a Crossplane-made role carries. Tested
-    offline only.
+    offline only. CloudTrail confirms the order: the teardown's own
+    credentials deleted the role at 00:04, CloudFormation reached it
+    at 00:06.
 4. **The audit shows seven "free leftovers" right after teardown.**
     Checked by hand: the NAT gateway was deleted, the endpoints and
     flow log were gone, the three keys were pending deletion. AWS's
     tag listing lags.
 5. **Not checked:** whether the teardown timer disarmed itself after
     a manual teardown.
+    **Answered 2026-12-04:** it has nothing to disarm. Its clock is
+    the age of the oldest stack; with no stacks it does nothing
+    (`infra/lambda/teardown-timer/index.py`, covered by its tests).
 
 Not proven: load, high availability, upgrades, a second session, or
 the timer's own teardown path. Cost: estimated under $1; the real
 figure goes into [COST.md](../COST.md) from Cost Explorer after
 2026-12-07, together with a look for a delegation set line.
+
+## Wave 2 close-out — the live session
+
+**Status:** Wave 2 complete, 2026-12-04.
+
+### Summary
+
+Wave 2 closed the seven gaps between the Phase 1 AWS code and a
+platform that can run on EKS, all at $0, and then ran the platform
+there once. The session took 1 hour 38 minutes against 3 planned.
+Every runbook step passed on the first try. A service got an HTTPS
+URL with a trusted certificate and an S3 bucket it reaches with no
+stored key. Teardown ended verified in the same run, and the audit
+afterwards found nothing billing.
+
+### What I got wrong along the way (kept honest)
+
+- Wave 1's close-out said all $0 work was done. Seven gaps were left.
+- The runbook's first DNS check expected four nameservers between
+  sessions. The real answer is `SERVFAIL`. A $0 rehearsal of step 0
+  found it before the session did.
+- ADR-0041 said the teardown deletes Crossplane's roles before the
+  stacks. It does the opposite, and `ClusterStack` failed to delete
+  once. Fixed after the session.
+- The sweep's rule for "our role" also matched a role CloudFormation
+  owns, and deleted it. Nothing broke, because that stack was
+  destroyed two minutes later. Fixed after the session.
+- One commit body names an ADR file that does not exist (`7cca278`).
+  Left as it is: fixing it needs a force push to `main`.
+
+### Business value delivered (Wave 2)
+
+- **Proof, not a claim.** The platform has run on AWS, with dated
+  evidence in [phase-9-evidence/](phase-9-evidence/).
+- **A developer's view on EKS:** a request for a bucket in Git became
+  a bucket, a role and a URL about 15 seconds after it synced.
+- **A known price.** A full session, from nothing to torn down, in
+  under two hours and an estimated under $1.
+- **A session anyone can repeat:** one runbook, corrected from the
+  real run, with the measured time of each step.
+
+### Key concepts
+
+IRSA (a pod's identity as an IAM role, no stored key) · permissions
+boundary as a ceiling · IAM condition keys that limit DNS record names
+and types · DNS-01 challenges · Let's Encrypt staging before
+production · reusable delegation sets and lame delegation · Gateway API
+on a network load balancer · Fargate profiles · identities that enter
+at bootstrap, not through Git · teardown order when controllers create
+what CloudFormation cannot see · cdk-nag exceptions limited to one
+exact string.
+
+### Tech touched
+
+AWS CDK, CloudFormation, EKS on Fargate, IAM, Route 53, S3, KMS, NAT
+Gateway, AWS Load Balancer Controller, Envoy Gateway, cert-manager,
+Let's Encrypt, external-dns, Crossplane (Upbound AWS providers),
+ArgoCD, cdk-nag, CloudTrail, Cost Explorer.
+
+### Interview talking points
+
+- "Crossplane has to create IAM roles, and whoever can create roles
+  can normally create an administrator. I limited it three ways: a
+  name prefix, a permissions boundary every new role must carry, and
+  two provider roles so the one that makes buckets has no IAM rights.
+  On real AWS it worked with exactly those permissions."
+- "The session ran once and passed every step on the first try. That
+  is not luck. Each of the seven gaps was built and tested offline,
+  step 0 of the runbook was rehearsed at $0, and that rehearsal found
+  a wrong check before it could cost money."
+- "The teardown still surprised me twice. A policy could not be
+  deleted while a role used it as a boundary, and my sweep deleted a
+  role CloudFormation owned. Both were hidden by the run ending
+  green. I found the second one in the plan output, and confirmed it
+  in CloudTrail."
+- "The fix for the sweep was to change the question. 'Does it have
+  our prefix and our tag' also matched someone else's role. 'Does it
+  carry the boundary only Crossplane can attach' matches nothing
+  else."
+- "I switched from Let's Encrypt staging to production with one
+  commit during the session, and back afterwards. Staging first means
+  a broken DNS setup cannot use up the production rate limit."
+
+### Recruiter Q&A
+
+- **Does it run in the cloud?** Yes. It ran on EKS on 2026-12-03 for
+  98 minutes, and the evidence is in the repository. It does not run
+  there permanently, by choice: the control plane alone is $72 a
+  month.
+- **What did the session not prove?** Load, high availability,
+  upgrades, a second session, and the timer's own teardown. The two
+  fixes made after the session are tested offline only.
+- **What would you do differently?** Rehearse the teardown against a
+  real leftover role before the session. The offline tests used a
+  fake AWS that had no reason to refuse.
+
+### Loose ends
+
+- The session's real cost into [COST.md](../COST.md), after
+  2026-12-07, and a look for a delegation set line on the bill.
+- A second session would prove the two teardown fixes and the
+  repeatability of the runbook. It needs the owner's go; about $1.
+- A real Backstage "Create" of a new service since the Gateway and
+  IRSA changes (carried over from Wave 1).
+
+## Phase 9 close-out
+
+**Status:** ✅ Phase 9 complete (Waves 1–2), 2026-12-04, with the real
+cost figure still to come.
+
+### Summary
+
+Phase 9 took the platform from "runs on a laptop" to "has run on AWS,
+at a known price, and came down clean". Wave 1 built what costs
+nothing: a front door, alerts that reach a person, tested runbooks,
+and four layers of cost control. Wave 2 rebuilt the AWS side for a
+short session, ran it once, and fixed what the session showed.
+
+### Business value delivered (whole phase)
+
+- A new service gets an HTTPS URL and its own storage from one
+  request in Git, on kind and on EKS, with the same manifests.
+- An AWS session cannot start if it would breach the cap, and cannot
+  be forgotten: a timer deletes its stacks.
+- Spend is known: $27.22 before the session against a $40 cap, and a
+  full session estimated under $1.
+- Failures reach a person, and the recovery runbooks have a real
+  restore behind them.
+
+### Suggested commit
+
+`docs(phases): close out Wave 2 and Phase 9`
+
+### Diagram updates needed
+
+- EKS runtime view: Route 53 → network load balancer → Envoy Gateway
+  → service pod on Fargate; cert-manager and external-dns beside it,
+  each with its own role.
+- Bucket access on EKS: request → Crossplane → bucket + policy + role
+  (with boundary) → Secret with three names → pod assumes the role.
+- Session lifecycle: preflight → `aws-up` → bootstrap → ArgoCD apps →
+  `aws-down` (cluster, sweep, the rest) → audit, with the timer
+  beside it.
+- Which stack owns what, including the boundary in `IamStack` and the
+  delegation set that stays.
+
+### LinkedIn post idea
+
+"I ran my Kubernetes platform on AWS for 98 minutes and it cost less
+than a coffee. The run was green from start to finish, and it still
+hid two mistakes: a policy AWS refused to delete, and a cleanup script
+that deleted a role it did not own. Green told me the result was
+right. Only reading the logs told me how it got there."
+
+### YouTube video idea
+
+"Letting Kubernetes create IAM roles without creating an admin": the
+permissions boundary explained on screen. Show the role Crossplane
+made, the ceiling on it, what the provider's own policy refuses, and
+then the teardown failure the boundary caused and the one-line reason
+for the fix.
 
 ## See also
 
