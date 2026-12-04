@@ -1,0 +1,22 @@
+NAME             SYNCED   READY   CONNECTION-SECRET            AGE
+platform-hello   True     True    platform-hello-bucket-conn   7m51s
+NAME                                             SYNCED   READY   EXTERNAL-NAME                     AGE
+policy.iam.aws.upbound.io/platform-hello-jbjkn   True     True    idp-platform-hello-jbjkn-538fd7   7m55s
+
+NAME                                                           SYNCED   READY   EXTERNAL-NAME                                                                                      AGE
+rolepolicyattachment.iam.aws.upbound.io/platform-hello-jbjkn   True     True    idp-platform-hello-jbjkn-538fd7/arn:aws:iam::<account>:policy/idp-platform-hello-jbjkn-538fd7   7m55s
+
+NAME                                           SYNCED   READY   EXTERNAL-NAME                     AGE
+role.iam.aws.upbound.io/platform-hello-jbjkn   True     True    idp-platform-hello-jbjkn-538fd7   7m55s
+
+NAME                                            SYNCED   READY   EXTERNAL-NAME                     AGE
+bucket.s3.aws.upbound.io/platform-hello-jbjkn   True     True    idp-platform-hello-jbjkn-538fd7   7m56s
+
+NAME                                                                                 SYNCED   READY   EXTERNAL-NAME                     AGE
+bucketserversideencryptionconfiguration.s3.aws.upbound.io/platform-hello-jbjkn-sse   True     True    idp-platform-hello-jbjkn-538fd7   7m56s
+
+NAME                                                                 SYNCED   READY   EXTERNAL-NAME                     AGE
+bucketversioning.s3.aws.upbound.io/platform-hello-jbjkn-versioning   True     True    idp-platform-hello-jbjkn-538fd7   7m57s
+
+NAME                                                                 SYNCED   READY   EXTERNAL-NAME                     AGE
+bucketpublicaccessblock.s3.aws.upbound.io/platform-hello-jbjkn-pab   True     True    idp-platform-hello-jbjkn-538fd7   7m57s

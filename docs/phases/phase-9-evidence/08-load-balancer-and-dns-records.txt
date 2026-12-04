@@ -1,0 +1,13 @@
+[
+    {
+        "name": "k8s-gateway-edge-78fbf983fc",
+        "type": "network",
+        "scheme": "internet-facing",
+        "state": "active",
+        "dns": "k8s-gateway-edge-78fbf983fc-347b05cc9c0a32cc.elb.eu-west-1.amazonaws.com"
+    }
+]
+time="2026-12-03T23:17:30Z" level=info msg="Desired change: CREATE aaaa-platform-hello.idp.seniormankelz.dev TXT" profile=default zoneID=/hostedzone/Z05479072MGFCQI6PJFDO zoneName=idp.seniormankelz.dev.
+time="2026-12-03T23:17:30Z" level=info msg="Desired change: CREATE cname-platform-hello.idp.seniormankelz.dev TXT" profile=default zoneID=/hostedzone/Z05479072MGFCQI6PJFDO zoneName=idp.seniormankelz.dev.
+time="2026-12-03T23:17:30Z" level=info msg="Desired change: CREATE platform-hello.idp.seniormankelz.dev A" profile=default zoneID=/hostedzone/Z05479072MGFCQI6PJFDO zoneName=idp.seniormankelz.dev.
+time="2026-12-03T23:17:30Z" level=info msg="Desired change: CREATE platform-hello.idp.seniormankelz.dev AAAA" profile=default zoneID=/hostedzone/Z05479072MGFCQI6PJFDO zoneName=idp.seniormankelz.dev.

@@ -1,0 +1,12 @@
+# captured 2026-12-03T23:25:15Z
+NAME                           SYNC STATUS   HEALTH STATUS
+aws-load-balancer-controller   Synced        Healthy
+cert-manager                   Synced        Healthy
+cert-manager-issuers           Synced        Healthy
+crossplane                     Synced        Healthy
+crossplane-providers           Synced        Healthy
+envoy-gateway                  Synced        Healthy
+external-dns                   Synced        Healthy
+gateway                        Synced        Healthy
+platform-hello                 Synced        Healthy
+root                           Synced        Healthy

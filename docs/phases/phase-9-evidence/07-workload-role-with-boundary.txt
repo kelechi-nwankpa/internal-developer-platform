@@ -1,0 +1,55 @@
+{
+    "RoleName": "idp-platform-hello-jbjkn-538fd7",
+    "PermissionsBoundary": {
+        "PermissionsBoundaryType": "Policy",
+        "PermissionsBoundaryArn": "arn:aws:iam::<account>:policy/workload-boundary-idp"
+    },
+    "Trust": {
+        "Version": "2012-10-17",
+        "Statement": [
+            {
+                "Effect": "Allow",
+                "Principal": {
+                    "Federated": "arn:aws:iam::<account>:oidc-provider/oidc.eks.eu-west-1.amazonaws.com/id/1DF734B30B0EAF4A64E2C6402669EF57"
+                },
+                "Action": "sts:AssumeRoleWithWebIdentity",
+                "Condition": {
+                    "StringEquals": {
+                        "oidc.eks.eu-west-1.amazonaws.com/id/1DF734B30B0EAF4A64E2C6402669EF57:sub": "system:serviceaccount:platform-hello:platform-hello",
+                        "oidc.eks.eu-west-1.amazonaws.com/id/1DF734B30B0EAF4A64E2C6402669EF57:aud": "sts.amazonaws.com"
+                    }
+                }
+            }
+        ]
+    },
+    "Tags": [
+        {
+            "Key": "idp/claim",
+            "Value": "platform-hello/platform-hello"
+        },
+        {
+            "Key": "crossplane-name",
+            "Value": "platform-hello-jbjkn"
+        },
+        {
+            "Key": "Project",
+            "Value": "idp"
+        },
+        {
+            "Key": "crossplane-kind",
+            "Value": "role.iam.aws.upbound.io"
+        },
+        {
+            "Key": "crossplane-providerconfig",
+            "Value": "default"
+        }
+    ]
+}
+{
+    "AttachedPolicies": [
+        {
+            "PolicyName": "idp-platform-hello-jbjkn-538fd7",
+            "PolicyArn": "arn:aws:iam::<account>:policy/idp-platform-hello-jbjkn-538fd7"
+        }
+    ]
+}

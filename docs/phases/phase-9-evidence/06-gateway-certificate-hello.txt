@@ -1,0 +1,17 @@
+NAME                                     CLASS   ADDRESS                                                                    PROGRAMMED   AGE
+gateway.gateway.networking.k8s.io/edge   envoy   k8s-gateway-edge-78fbf983fc-347b05cc9c0a32cc.elb.eu-west-1.amazonaws.com   True         14m
+
+NAME                                        READY   SECRET              AGE
+certificate.cert-manager.io/edge-wildcard   True    edge-wildcard-tls   15m
+
+NAME                                                 APPROVED   DENIED   READY   ISSUER             REQUESTER                                         AGE
+certificaterequest.cert-manager.io/edge-wildcard-2   True                True    letsencrypt-prod   system:serviceaccount:cert-manager:cert-manager   2m13s
+
+issuer=C=US, O=Let's Encrypt, CN=YE2
+subject=CN=*.idp.seniormankelz.dev
+notBefore=Dec  3 22:26:23 2026 GMT
+notAfter=Mar  3 22:26:22 2027 GMT
+
+$ curl -s https://platform-hello.idp.seniormankelz.dev/hello
+{"bucket":"idp-platform-hello-jbjkn-538fd7","key":"hello-<account>3.json","wrote":{"service":"platform-hello","timestamp":"2026-12-03T23:25:27.903Z","message":"Hello from the golden path template"},"readBack":{"service":"platform-hello","timestamp":"2026-12-03T23:25:27.903Z","message":"Hello from the golden path template"}}
+HTTP 200, certificate verify result 0
