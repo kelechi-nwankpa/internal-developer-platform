@@ -25,6 +25,13 @@ expect() { # expect <description> <expected> <actual>
   else FAILED=$((FAILED + 1)); printf '  FAIL %s\n       expected: %s\n       actual:   %s\n' "$1" "$2" "$3"; fi
 }
 VPCS='["vpc-ours"]'
+export WORKLOAD_BOUNDARY=workload-boundary-idp
+B=arn:aws:iam::111122223333:policy/workload-boundary-idp
+
+echo "configuration"
+expect "the Makefile and the CDK code name the same boundary" \
+  "$(sed -n "s/^export const WORKLOAD_BOUNDARY_NAME = '\(.*\)';$/\1/p" "$HERE/../../infra/lib/workload-boundary.ts")" \
+  "$(sed -n 's/^WORKLOAD_BOUNDARY := //p' "$HERE/../../Makefile")"
 
 echo "planners: only this project's resources"
 expect "load balancer in our VPC is planned; another project's is not" \
@@ -51,8 +58,10 @@ expect "zone lookup matches the exact name, not the parent or a sibling" "Z1" \
   "$(plan zone_id idp.seniormankelz.dev <<<'{"HostedZones":[{"Name":"seniormankelz.dev.","Id":"/hostedzone/Z0"},{"Name":"idp.seniormankelz.dev.","Id":"/hostedzone/Z1"},{"Name":"notidp.seniormankelz.dev.","Id":"/hostedzone/Z2"}]}')"
 expect "buckets: tagged Project=idp only" "delete_bucket ours-bucket" \
   "$(plan buckets <<<'[{"Name":"ours-bucket","Project":"idp"},{"Name":"shop-bucket","Project":"shop"},{"Name":"untagged","Project":"None"}]')"
-expect "roles: idp- prefix only" "delete_role idp-x" \
-  "$(plan roles <<<'{"Roles":[{"RoleName":"idp-x"},{"RoleName":"shop-role"},{"RoleName":"my-idp-role"}]}')"
+expect "roles: idp- prefix AND our boundary (not IamStack's deploy role, not another boundary, not another prefix)" "delete_role idp-x" \
+  "$(plan roles workload-boundary-idp <<<'[{"RoleName":"idp-x","Project":"idp","Boundary":"'$B'"},{"RoleName":"idp-github-deploy","Project":"idp","Boundary":null},{"RoleName":"idp-other","Project":"idp","Boundary":"arn:aws:iam::111122223333:policy/not-workload-boundary-idp-2"},{"RoleName":"shop-role","Project":"idp","Boundary":"'$B'"}]')"
+expect "roles: a boundary whose name merely ends the same is not ours" "" \
+  "$(plan roles workload-boundary-idp <<<'[{"RoleName":"idp-y","Project":"idp","Boundary":"arn:aws:iam::111122223333:policy/shop-workload-boundary-idp"}]')"
 expect "policies: idp- prefix only" "delete_policy arn:aws:iam::111122223333:policy/idp-x" \
   "$(plan policies <<<'{"Policies":[{"PolicyName":"idp-x","Arn":"arn:aws:iam::111122223333:policy/idp-x"},{"PolicyName":"shop","Arn":"arn:aws:iam::111122223333:policy/shop"}]}')"
 expect "log groups: this cluster's only (not another cluster whose name starts the same)" \
@@ -139,9 +148,12 @@ case "$a" in
   "s3api list-object-versions"*)
     if done_ delete-objects; then echo '{}'
     else echo '{"Versions":[{"Key":"a.txt","VersionId":"v1"}],"DeleteMarkers":[{"Key":"b.txt","VersionId":"v2"}]}'; fi ;;
-  "iam list-roles"*) if done_ "delete-role --role-name idp-x"; then echo '{"Roles":[{"RoleName":"shop-role"}]}'; else echo '{"Roles":[{"RoleName":"idp-x"},{"RoleName":"shop-role"}]}'; fi ;;
-  "iam get-role --role-name idp-x"*) echo "idp" ;;
-  "iam get-role"*) echo "None" ;;
+  # idp-github-deploy is IamStack's: prefix and tag like ours, no boundary.
+  "iam list-roles"*) if done_ "delete-role --role-name idp-x"; then echo '{"Roles":[{"RoleName":"shop-role"},{"RoleName":"idp-github-deploy"}]}'; else echo '{"Roles":[{"RoleName":"idp-x"},{"RoleName":"shop-role"},{"RoleName":"idp-github-deploy"}]}'; fi ;;
+  "iam get-role --role-name idp-x"*) echo '{"RoleName":"idp-x","Project":"idp","Boundary":"arn:aws:iam::111122223333:policy/workload-boundary-idp"}' ;;
+  "iam get-role --role-name idp-github-deploy"*) echo '{"RoleName":"idp-github-deploy","Project":"idp","Boundary":null}' ;;
+  "iam get-role --role-name idp-not-tagged"*) echo '{"RoleName":"idp-not-tagged","Project":null,"Boundary":"arn:aws:iam::111122223333:policy/workload-boundary-idp"}' ;;
+  "iam get-role"*) echo '{"RoleName":"?","Project":null,"Boundary":null}' ;;
   "iam list-attached-role-policies"*) echo "arn:aws:iam::111122223333:policy/idp-x" ;;
   "iam list-role-policies"*) echo "" ;;
   "iam list-policies"*) if done_ delete-policy; then echo '{"Policies":[]}'; else echo '{"Policies":[{"PolicyName":"idp-x","Arn":"arn:aws:iam::111122223333:policy/idp-x"}]}'; fi ;;
@@ -169,6 +181,7 @@ PATH="$FAKE:$PATH"
 expect "bucket with no tags → refused" "1" "$(delete_bucket shop-bucket >/dev/null 2>&1; echo $?)"
 expect "bucket tagged for another project → refused" "1" "$(delete_bucket lying-bucket >/dev/null 2>&1; echo $?)"
 expect "role with the prefix but without the tag → refused" "1" "$(delete_role idp-not-tagged >/dev/null 2>&1; echo $?)"
+expect "role with the prefix and the tag but without our boundary (IamStack's deploy role) → refused" "1" "$(delete_role idp-github-deploy >/dev/null 2>&1; echo $?)"
 expect "role without the prefix → refused" "1" "$(delete_role shop-role >/dev/null 2>&1; echo $?)"
 expect "policy without the prefix → refused" "1" "$(delete_policy arn:aws:iam::111122223333:policy/shop >/dev/null 2>&1; echo $?)"
 expect "policy with the prefix but without the tag → refused" "1" "$(delete_policy arn:aws:iam::111122223333:policy/idp-untagged >/dev/null 2>&1; echo $?)"
@@ -180,7 +193,7 @@ teardown() { # prints "<exit code>|<last line>"; the call record is in $FAKE_LOG
   local out rc
   : >"$FAKE_LOG"
   out=$(env "$@" AWS_REGION=eu-west-1 CDK_DIR="$FAKE" WORKLOAD_STACKS="VpcStack KmsStack ClusterStack DnsStack" \
-    ZONE_NAME=idp.seniormankelz.dev CLUSTER_NAME=idp SWEEP_WAIT=0 bash "$HERE/../aws-down.sh" --yes 2>&1); rc=$?
+    ZONE_NAME=idp.seniormankelz.dev CLUSTER_NAME=idp WORKLOAD_BOUNDARY=workload-boundary-idp SWEEP_WAIT=0 bash "$HERE/../aws-down.sh" --yes 2>&1); rc=$?
   printf '%s|%s' "$rc" "$(tail -1 <<<"$out" | sed $'s/\033\\[[0-9;]*m//g')"
 }
 EXPECTED_SWEEP='aws elbv2 delete-load-balancer --region eu-west-1 --load-balancer-arn arn:lb/ours

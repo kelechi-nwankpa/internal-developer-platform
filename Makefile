@@ -32,6 +32,10 @@ WORKLOAD_STACKS := VpcStack KmsStack IamStack ClusterStack RegistryStack DnsStac
 # created. Must match infra/bin/idp.ts (zoneName) and cluster-stack.ts.
 ZONE_NAME       := idp.seniormankelz.dev
 CLUSTER_NAME    := idp
+# The permissions boundary on every role Crossplane creates; the sweep
+# deletes only roles that carry it. Must match WORKLOAD_BOUNDARY_NAME in
+# infra/lib/workload-boundary.ts (make down-test checks that).
+WORKLOAD_BOUNDARY := workload-boundary-idp
 
 # Budget guard, enforced by scripts/aws-preflight.sh before every deploy.
 # Raising the cap is the owner's decision: change BUDGET_CAP_USD here AND
@@ -171,7 +175,7 @@ aws-status: ## list every CloudFormation stack in $(AWS_REGION) and its state
 		--output table
 
 AWS_DOWN_ENV = AWS_REGION=$(AWS_REGION) CDK_DIR=$(CDK_DIR) WORKLOAD_STACKS="$(WORKLOAD_STACKS)" \
-	ZONE_NAME=$(ZONE_NAME) CLUSTER_NAME=$(CLUSTER_NAME)
+	ZONE_NAME=$(ZONE_NAME) CLUSTER_NAME=$(CLUSTER_NAME) WORKLOAD_BOUNDARY=$(WORKLOAD_BOUNDARY)
 
 .PHONY: aws-down
 aws-down: ## tear down in order (cluster, leftovers, the rest), then audit. KEEPS CostStack

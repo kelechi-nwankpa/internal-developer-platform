@@ -1219,6 +1219,12 @@ What it found (all to fix at $0):
 3. **The sweep plan lists `idp-github-deploy`**, a role that belongs
     to `IamStack`. No harm was seen; why it is listed is not yet
     checked.
+    **Fixed 2026-12-04:** the sweep chose roles by the `idp-` prefix
+    and the `Project=idp` tag, and that role has both. So the sweep
+    deleted a role CloudFormation owns; `IamStack` was destroyed right
+    after, which hid it. The sweep now also requires the permissions
+    boundary, which only a Crossplane-made role carries. Tested
+    offline only.
 4. **The audit shows seven "free leftovers" right after teardown.**
     Checked by hand: the NAT gateway was deleted, the endpoints and
     flow log were gone, the three keys were pending deletion. AWS's

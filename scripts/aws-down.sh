@@ -38,11 +38,17 @@
 #   - buckets, IAM roles, IAM policies: tagged Project=idp, re-checked
 #     immediately before each delete (roles/policies also need the idp-
 #     name prefix)
+#   - IAM roles, in addition: only roles that carry the permissions
+#     boundary WORKLOAD_BOUNDARY. Crossplane can create a role only with
+#     it (ADR-0041), and no role CloudFormation made has it. Without
+#     this check the sweep also deleted `idp-github-deploy`, which has
+#     the prefix and the tag but belongs to IamStack (seen 2026-12-03).
 #   - log groups: under /aws/eks/<CLUSTER_NAME>/
 # `--plan` prints what the sweep would delete and changes nothing.
 #
 # Configuration (from the Makefile):
 #   AWS_REGION  CDK_DIR  WORKLOAD_STACKS  ZONE_NAME  CLUSTER_NAME
+#   WORKLOAD_BOUNDARY
 #
 # The plan_* functions are pure (JSON in, commands out) and unit-tested
 # by scripts/tests/aws-down.test.sh, which sources this file.
@@ -92,7 +98,12 @@ plan() {
         | "delete_record \($id) \(tojson)"' ;;
     # input: [{Name, Project}] (see bucket_tags)
     buckets)  jq -r '.[] | select(.Project == "idp") | "delete_bucket \(.Name)"' ;;
-    roles)    jq -r '.Roles[] | select(.RoleName | startswith("idp-")) | "delete_role \(.RoleName)"' ;;
+    # input: [{RoleName, Project, Boundary}] (see role_details)
+    # args: the boundary policy's name
+    roles)
+      jq -r --arg b ":policy/$1" '.[] | select(.RoleName | startswith("idp-"))
+        | select((.Boundary // "") | endswith($b))
+        | "delete_role \(.RoleName)"' ;;
     policies) jq -r '.Policies[] | select(.PolicyName | startswith("idp-")) | "delete_policy \(.Arn)"' ;;
     # args: region, cluster name
     loggroups)
@@ -122,6 +133,19 @@ bucket_tags() {
   done | jq -s '.'
 }
 
+# One role's facts. list-roles returns neither tags nor the boundary,
+# so each candidate is read on its own.
+ROLE_FACTS="Role.{RoleName: RoleName, Project: Tags[?Key=='Project']|[0].Value, Boundary: PermissionsBoundary.PermissionsBoundaryArn}"
+
+# Prints [{RoleName, Project, Boundary}] for every role named idp-….
+role_details() {
+  local names name
+  names=$(aws iam list-roles --output json | jq -r '.Roles[].RoleName | select(startswith("idp-"))') || return 1
+  for name in $names; do
+    aws iam get-role --role-name "$name" --query "$ROLE_FACTS" --output json || exit 1
+  done | jq -s '.'
+}
+
 # Prints the full sweep plan, in the order it must run. Returns non-zero
 # if any listing failed (an incomplete plan must not look like "nothing").
 gather_plan() {
@@ -145,7 +169,7 @@ gather_plan() {
   # What Crossplane made. Roles before policies: a policy cannot be
   # deleted while attached.
   j=$(bucket_tags) && plan buckets <<<"$j" || rc=1
-  j=$(aws iam list-roles --output json) && plan roles <<<"$j" || rc=1
+  j=$(role_details) && plan roles "$WORKLOAD_BOUNDARY" <<<"$j" || rc=1
   j=$(aws iam list-policies --scope Local --output json) && plan policies <<<"$j" || rc=1
 
   j=$(aws logs describe-log-groups --region "$r" --output json) && plan loggroups "$r" "$CLUSTER_NAME" <<<"$j" || rc=1
@@ -176,10 +200,13 @@ delete_bucket() { # <name>   empties every version, then deletes
 }
 
 delete_role() { # <name>
-  local role="$1" tag arn pol
+  local role="$1" facts arn pol
   [[ "$role" == idp-* ]] || { echo "refusing: role $role has no idp- prefix" >&2; return 1; }
-  tag=$(aws iam get-role --role-name "$role" --query "Role.Tags[?Key=='Project']|[0].Value" --output text 2>/dev/null)
-  [[ "$tag" == "idp" ]] || { echo "refusing: role $role is not tagged Project=idp" >&2; return 1; }
+  facts=$(aws iam get-role --role-name "$role" --query "$ROLE_FACTS" --output json 2>/dev/null)
+  [[ "$(jq -r '.Project // ""' <<<"${facts:-{\}}")" == "idp" ]] ||
+    { echo "refusing: role $role is not tagged Project=idp" >&2; return 1; }
+  [[ "$(jq -r '.Boundary // ""' <<<"${facts:-{\}}")" == *":policy/$WORKLOAD_BOUNDARY" ]] ||
+    { echo "refusing: role $role does not carry the boundary $WORKLOAD_BOUNDARY (not made by Crossplane)" >&2; return 1; }
   for arn in $(aws iam list-attached-role-policies --role-name "$role" --query 'AttachedPolicies[].PolicyArn' --output text); do
     aws iam detach-role-policy --role-name "$role" --policy-arn "$arn" || return 1
   done
@@ -247,7 +274,7 @@ main() {
     *) echo "usage: aws-down.sh [--plan|--yes]" >&2; exit 2 ;;
   esac
   : "${AWS_REGION:?set AWS_REGION}" "${CDK_DIR:?set CDK_DIR}" "${WORKLOAD_STACKS:?set WORKLOAD_STACKS}"
-  : "${ZONE_NAME:?set ZONE_NAME}" "${CLUSTER_NAME:?set CLUSTER_NAME}"
+  : "${ZONE_NAME:?set ZONE_NAME}" "${CLUSTER_NAME:?set CLUSTER_NAME}" "${WORKLOAD_BOUNDARY:?set WORKLOAD_BOUNDARY}"
   local t
   for t in aws jq npx; do
     command -v "$t" >/dev/null 2>&1 || { echo "required tool not found: $t" >&2; exit 1; }
