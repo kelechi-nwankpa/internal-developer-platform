@@ -151,7 +151,7 @@ spec:
                 The permissions boundary every role must carry (ADR-0041).
                 It lives in the same account as the OIDC provider, so the
                 account id is taken from that ARN. The name is fixed by
-                the CDK code (infra/lib/crossplane-roles.ts).
+                the CDK code (infra/lib/workload-boundary.ts).
             */ -}}
             {{- $account := regexReplaceAll "^arn:aws:iam::([0-9]{12}):.*$" $oidcArn "${1}" }}
             {{- $boundaryArn := printf "arn:aws:iam::%s:policy/workload-boundary-idp" $account }}

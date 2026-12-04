@@ -10,19 +10,22 @@ import {
   CROSSPLANE_IAM_SERVICE_ACCOUNT,
   CROSSPLANE_NAMESPACE,
   CROSSPLANE_S3_SERVICE_ACCOUNT,
-  WORKLOAD_BOUNDARY_NAME,
-  WORKLOAD_NAME_PREFIX,
 } from '../lib/crossplane-roles';
+import { IamStack } from '../lib/iam-stack';
+import { WORKLOAD_BOUNDARY_NAME, WORKLOAD_NAME_PREFIX } from '../lib/workload-boundary';
 
 /**
- * Tests for Crossplane's IAM on AWS (ADR-0041): the boundary and the two
- * provider roles.
+ * Tests for Crossplane's IAM on AWS (ADR-0041): the boundary (IamStack)
+ * and the two provider roles (ClusterStack).
  *
  * These roles can create IAM roles, which is the most dangerous thing
  * in the platform. The tests pin both policies in full, and the three
  * things that keep "create a role" from meaning "create an
  * administrator": the name prefix, the boundary condition, and the
- * boundary's own name being out of the providers' reach.
+ * boundary's own name being out of the providers' reach. They also pin
+ * WHERE the boundary lives: a boundary in ClusterStack cannot be deleted
+ * while Crossplane-made roles exist, and failed the first teardown
+ * (2026-12-03).
  */
 
 const ACCOUNT = '123456789012';
@@ -75,7 +78,15 @@ function synth() {
     hostedZone: new route53.PublicHostedZone(scaffold, 'HarnessZone', { zoneName: ZONE }),
     zoneName: ZONE,
   });
+  // Both stacks before the first Template.fromStack: that call
+  // synthesizes the app, and nothing may be added afterwards.
+  const iamStack = new IamStack(app, 'TestIamStack', {
+    env: { account: ACCOUNT, region: REGION },
+    githubOrg: 'example',
+    githubRepo: 'example',
+  });
   const template = Template.fromStack(stack);
+  const iamTemplate = Template.fromStack(iamStack);
 
   const roleFor = (serviceAccount: string) => {
     const roles = template.findResources('AWS::IAM::Role', {
@@ -91,7 +102,7 @@ function synth() {
       statements: flat(policies[0].Properties.PolicyDocument.Statement) as Statement[],
     };
   };
-  const boundaries = template.findResources('AWS::IAM::ManagedPolicy', {
+  const boundaries = iamTemplate.findResources('AWS::IAM::ManagedPolicy', {
     Properties: { ManagedPolicyName: WORKLOAD_BOUNDARY_NAME },
   });
   const [boundaryId] = Object.keys(boundaries);
@@ -101,7 +112,7 @@ function synth() {
     s3: roleFor(CROSSPLANE_S3_SERVICE_ACCOUNT),
     iam: roleFor(CROSSPLANE_IAM_SERVICE_ACCOUNT),
     boundaryCount: Object.keys(boundaries).length,
-    boundaryId,
+    managedPoliciesInClusterStack: Object.keys(template.findResources('AWS::IAM::ManagedPolicy')).length,
     boundary: boundaries[boundaryId],
     boundaryStatements: flat(boundaries[boundaryId].Properties.PolicyDocument.Statement) as Statement[],
   };
@@ -115,10 +126,12 @@ const actionsOf = (statements: Statement[]) => statements.flatMap((s) => [s.Acti
 
 describe('CrossplaneRoles', () => {
   let t: ReturnType<typeof synth>;
-  let HAS_BOUNDARY: Record<string, unknown>;
+  // The roles name the boundary by its ARN: it is in another stack.
+  const HAS_BOUNDARY = {
+    'iam:PermissionsBoundary': `arn:<partition>:iam::${ACCOUNT}:policy/${WORKLOAD_BOUNDARY_NAME}`,
+  };
   beforeAll(() => {
     t = synth();
-    HAS_BOUNDARY = { 'iam:PermissionsBoundary': `<ref:${t.boundaryId}>` };
   });
 
   describe('the boundary', () => {
@@ -127,11 +140,18 @@ describe('CrossplaneRoles', () => {
       expect(WORKLOAD_BOUNDARY_NAME).toBe('workload-boundary-idp');
     });
 
+    test('it is in IamStack, not in ClusterStack', () => {
+      // AWS refuses to delete a policy in use as a boundary. The roles
+      // using it are removed by the teardown sweep, AFTER ClusterStack
+      // is destroyed, so the boundary must not be part of ClusterStack.
+      expect(t.managedPoliciesInClusterStack).toBe(0);
+    });
+
     test('its name is outside the prefix the IAM provider may change', () => {
       expect(WORKLOAD_BOUNDARY_NAME.startsWith(WORKLOAD_NAME_PREFIX)).toBe(false);
     });
 
-    test('it is attached to nothing in this stack', () => {
+    test('it is attached to nothing', () => {
       expect(t.boundary.Properties.Roles).toBeUndefined();
       expect(t.boundary.Properties.Users).toBeUndefined();
       expect(t.boundary.Properties.Groups).toBeUndefined();

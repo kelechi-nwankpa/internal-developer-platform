@@ -7,6 +7,7 @@ import {
   WebIdentityPrincipal,
 } from 'aws-cdk-lib/aws-iam';
 import { Construct } from 'constructs';
+import { WorkloadBoundary } from './workload-boundary';
 
 /**
  * Properties for the {@link IamStack}.
@@ -47,6 +48,10 @@ export interface IamStackProps extends StackProps {
  * CDK bootstrap roles only. GitHub Actions never touches AWS APIs
  * directly; it runs `cdk deploy`, which assumes the bootstrap roles
  * to do the actual work. This is layered least-privilege.
+ *
+ * Also holds the permissions boundary for roles Crossplane creates
+ * (ADR-0041). It is here, not in ClusterStack, because this stack is
+ * destroyed after the teardown sweep: see workload-boundary.ts.
  */
 export class IamStack extends Stack {
   public readonly githubOidcProvider: OpenIdConnectProvider;
@@ -120,6 +125,12 @@ export class IamStack extends Stack {
         resources: cdkRoleArns,
       }),
     );
+
+    // ---------------------------------------------------------------
+    // The ceiling for every role Crossplane creates (ADR-0041). Free,
+    // attached to nothing here.
+    // ---------------------------------------------------------------
+    new WorkloadBoundary(this, 'WorkloadBoundary');
 
     // ---------------------------------------------------------------
     // Outputs — the deploy-role ARN is what Phase 7's GitHub Actions

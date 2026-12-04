@@ -1209,6 +1209,10 @@ What it found (all to fix at $0):
     be deleted while the role Crossplane made still uses it. The
     script continued, the sweep removed the role, and the same run
     ended verified, but the role should go before the boundary.
+    **Fixed 2026-12-04:** the boundary moved to `IamStack`, which is
+    destroyed after the sweep
+    ([ADR-0041](../adr/0041-crossplane-aws-limited-by-name-prefix-and-boundary.md),
+    amendment). Tested offline only.
 2. **`platform-hello` waited about 5 minutes.** It retried five times
     until Crossplane's providers had installed the `ObjectBucket`
     type.

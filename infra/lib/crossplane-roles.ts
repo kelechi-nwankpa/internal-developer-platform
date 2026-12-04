@@ -1,8 +1,9 @@
 import { CfnJson, Stack } from 'aws-cdk-lib';
 import { ICluster } from 'aws-cdk-lib/aws-eks';
-import { Effect, FederatedPrincipal, ManagedPolicy, PolicyStatement, Role } from 'aws-cdk-lib/aws-iam';
+import { Effect, FederatedPrincipal, PolicyStatement, Role } from 'aws-cdk-lib/aws-iam';
 import { NagSuppressions } from 'cdk-nag';
 import { Construct } from 'constructs';
+import { WORKLOAD_NAME_PREFIX, workloadBoundaryArn } from './workload-boundary';
 
 /**
  * Where the Crossplane AWS providers run. Each provider pod gets its own
@@ -14,28 +15,15 @@ export const CROSSPLANE_NAMESPACE = 'crossplane-system';
 export const CROSSPLANE_S3_SERVICE_ACCOUNT = 'provider-aws-s3';
 export const CROSSPLANE_IAM_SERVICE_ACCOUNT = 'provider-aws-iam';
 
-/**
- * Every bucket, policy and role the S3 Composition creates starts with
- * this (platform/crossplane/composition-objectbucket-s3.yaml). The
- * providers can touch nothing else.
- */
-export const WORKLOAD_NAME_PREFIX = 'idp-';
-
-/**
- * The permissions boundary every Crossplane-made role must carry.
- * The name must NOT start with WORKLOAD_NAME_PREFIX: the IAM provider
- * may change `policy/idp-*`, and must not be able to change its own
- * ceiling. The Composition names the same policy.
- */
-export const WORKLOAD_BOUNDARY_NAME = 'workload-boundary-idp';
-
 export interface CrossplaneRolesProps {
   /** The cluster whose OIDC provider signs the ServiceAccounts' tokens. */
   readonly cluster: ICluster;
 }
 
 /**
- * IAM for Crossplane on AWS (ADR-0041): a boundary and two roles.
+ * IAM for Crossplane on AWS (ADR-0041): the two providers' roles. The
+ * boundary they enforce is created in IamStack (workload-boundary.ts)
+ * and named here by its ARN.
  *
  * A service asks for a bucket; Crossplane creates the bucket, an IAM
  * policy and an IAM role for the service (ADR-0034). So Crossplane must
@@ -44,7 +32,7 @@ export interface CrossplaneRolesProps {
  *
  *  1. Names. Both providers may touch only things named `idp-…`.
  *  2. The boundary. A role may be created only if it carries the
- *     boundary below, and may be changed or deleted only while it does.
+ *     boundary, and may be changed or deleted only while it does.
  *     The boundary is a ceiling: such a role can read and write objects
  *     in `idp-` buckets and nothing else, whatever is attached to it.
  *  3. Two roles, not one. The S3 provider has no IAM rights and the IAM
@@ -59,7 +47,6 @@ export interface CrossplaneRolesProps {
  * resource if it is denied.
  */
 export class CrossplaneRoles extends Construct {
-  public readonly boundary: ManagedPolicy;
   public readonly s3Role: Role;
   public readonly iamRole: Role;
 
@@ -68,34 +55,12 @@ export class CrossplaneRoles extends Construct {
 
     const stack = Stack.of(this);
     const buckets = `arn:${stack.partition}:s3:::${WORKLOAD_NAME_PREFIX}*`;
-    const objects = `arn:${stack.partition}:s3:::${WORKLOAD_NAME_PREFIX}*/*`;
     const roles = `arn:${stack.partition}:iam::${stack.account}:role/${WORKLOAD_NAME_PREFIX}*`;
     const policies = `arn:${stack.partition}:iam::${stack.account}:policy/${WORKLOAD_NAME_PREFIX}*`;
 
-    // -----------------------------------------------------------------
-    // The boundary. Attached to nothing here; the Composition puts it on
-    // every role it creates. It grants nothing by itself: a role gets
-    // only what BOTH its own policy and this ceiling allow.
-    // -----------------------------------------------------------------
-    this.boundary = new ManagedPolicy(this, 'Boundary', {
-      managedPolicyName: WORKLOAD_BOUNDARY_NAME,
-      description: 'Ceiling for roles Crossplane creates: objects in idp- buckets only (ADR-0041)',
-      statements: [
-        new PolicyStatement({
-          sid: 'ListWorkloadBuckets',
-          effect: Effect.ALLOW,
-          actions: ['s3:ListBucket', 's3:GetBucketLocation'],
-          resources: [buckets],
-        }),
-        new PolicyStatement({
-          sid: 'ReadWriteWorkloadObjects',
-          effect: Effect.ALLOW,
-          actions: ['s3:GetObject', 's3:PutObject', 's3:DeleteObject'],
-          resources: [objects],
-        }),
-      ],
-    });
-    const hasBoundary = { 'iam:PermissionsBoundary': this.boundary.managedPolicyArn };
+    // The boundary is named, not referenced: it lives in IamStack so that
+    // it is deleted after the teardown sweep (see workload-boundary.ts).
+    const hasBoundary = { 'iam:PermissionsBoundary': workloadBoundaryArn(this) };
 
     this.s3Role = this.providerRole('S3', props.cluster, CROSSPLANE_S3_SERVICE_ACCOUNT, 'buckets');
     this.iamRole = this.providerRole('Iam', props.cluster, CROSSPLANE_IAM_SERVICE_ACCOUNT, 'roles and policies');
@@ -254,7 +219,8 @@ export class CrossplaneRoles extends Construct {
     );
 
     // -----------------------------------------------------------------
-    // cdk-nag: FIVE approved exceptions (ADR-0013 policy, ADR-0041),
+    // cdk-nag: THREE of the five approved exceptions (ADR-0013 policy,
+    // ADR-0041; the other two are on the boundary, workload-boundary.ts),
     // approved by the owner on 2026-12-02. Each sits on one resource
     // and `appliesTo` limits it to one exact string, so any other
     // wildcard here (`role/*`, `s3:::*`, an action wildcard) is still
@@ -262,24 +228,9 @@ export class CrossplaneRoles extends Construct {
     // when a service asks for a bucket. The `idp-` prefix is the limit.
     // -----------------------------------------------------------------
     const nagBuckets = `Resource::arn:<AWS::Partition>:s3:::${WORKLOAD_NAME_PREFIX}*`;
-    const nagObjects = `Resource::arn:<AWS::Partition>:s3:::${WORKLOAD_NAME_PREFIX}*/*`;
     const nagRoles = `Resource::arn:<AWS::Partition>:iam::${stack.account}:role/${WORKLOAD_NAME_PREFIX}*`;
     const nagPolicies = `Resource::arn:<AWS::Partition>:iam::${stack.account}:policy/${WORKLOAD_NAME_PREFIX}*`;
 
-    NagSuppressions.addResourceSuppressions(this.boundary, [
-      {
-        id: 'AwsSolutions-IAM5',
-        reason:
-          'The boundary is a ceiling for roles of services that do not exist yet, so bucket ' +
-          'names cannot be listed. It is limited to buckets with the idp- prefix. Approved 2026-12-02.',
-        appliesTo: [nagBuckets],
-      },
-      {
-        id: 'AwsSolutions-IAM5',
-        reason: 'Objects in idp- buckets; same reason as the bucket pattern. Approved 2026-12-02.',
-        appliesTo: [nagObjects],
-      },
-    ]);
     NagSuppressions.addResourceSuppressions(
       this.s3Role,
       [

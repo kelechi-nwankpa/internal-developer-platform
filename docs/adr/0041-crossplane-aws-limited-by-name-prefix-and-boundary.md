@@ -88,9 +88,13 @@ to it. The providers may create a role only if it carries our boundary.
   change `policy/idp-*`. If the boundary had that prefix, a taken-over
   provider could rewrite its own ceiling. The teardown sweep also
   deletes `idp-` policies, and must not delete this one.
-- **The boundary is created by CDK**, with the providers' roles
-  ([`infra/lib/crossplane-roles.ts`](../../infra/lib/crossplane-roles.ts)).
-  It allows object and list actions on `idp-` buckets only.
+- **The boundary is created by CDK, in `IamStack`**
+  ([`infra/lib/workload-boundary.ts`](../../infra/lib/workload-boundary.ts)).
+  It allows object and list actions on `idp-` buckets only. The
+  providers' roles are in `ClusterStack`
+  ([`infra/lib/crossplane-roles.ts`](../../infra/lib/crossplane-roles.ts))
+  and name the boundary by its ARN. Why two stacks: see the amendment
+  of 2026-12-04 below.
 - **One IAM role per provider**: the S3 provider gets S3 rights only,
   the IAM provider gets IAM rights only.
 
@@ -164,15 +168,9 @@ fail `cdk synth`.
   role that someone outside may assume. Such a role is under the
   boundary: it reaches objects in `idp-` buckets, nothing more.
 - **Negative:** AWS refuses to delete a policy that is in use as a
-  boundary. `make aws-down` deletes `idp-` roles before the stacks, so
-  the normal teardown is not affected. The teardown timer does not
-  sweep. If it fires while a Crossplane-made role exists, deleting the
-  boundary fails and `ClusterStack` ends as "delete failed". Nothing
-  else in the stack depends on the boundary, so CloudFormation still
-  deletes the cluster and everything billed; what stays is free (the
-  boundary, the leftover role and policy) plus the bucket, and
-  `make aws-audit` reports them. This is how CloudFormation documents
-  deletion; it is not tested here.
+  boundary. So the boundary must be deleted after the roles that carry
+  it. See the amendment of 2026-12-04 below for how the teardown does
+  that.
 - **Not proven until the session:** that AWS accepts the role with the
   boundary, that the boundary conditions behave as documented, and that
   the two policies are sufficient. Not checkable offline: how S3
@@ -185,6 +183,48 @@ fail `cdk synth`.
   boundary on purpose, one service type at a time.
 - **The account stops being shared.** The boundary still costs nothing;
   keep it.
+
+## Amendment 2026-12-04 — the boundary moves to `IamStack`
+
+**What happened.** This ADR first put the boundary in `ClusterStack`
+and said "`make aws-down` deletes `idp-` roles before the stacks, so
+the normal teardown is not affected". That was wrong. `make aws-down`
+destroys `ClusterStack` first and sweeps afterwards. In the session of
+2026-12-03 the role Crossplane had made still carried the boundary,
+and `ClusterStack` ended "delete failed". The run recovered by itself
+(sweep, then a second destroy), and everything billed was deleted.
+
+**Decision.** The boundary is created in `IamStack`, which is
+destroyed after the sweep. The order is now: cluster, then the
+Crossplane-made roles (sweep), then the boundary.
+
+**Why not the other ways:**
+
+- *Sweep the roles before destroying the cluster.* Crossplane is
+  still running then and recreates a deleted role within a minute.
+  The order "cluster first" exists for this reason.
+- *Leave it: the script recovers.* A red "delete failed" in every
+  normal teardown teaches the reader to ignore red. The next one may
+  be real.
+- *Keep the policy on stack deletion and let the sweep delete it.*
+  If the sweep does not run (the teardown timer), the policy stays
+  and the next deploy fails on a name that already exists.
+
+**How the roles find it.** By ARN, built from the fixed name. No
+CloudFormation export: an export would stop the teardown timer from
+deleting `IamStack` and `ClusterStack` in one group. CDK is told the
+order in `infra/bin/idp.ts`, so `IamStack` is deployed first.
+
+**The teardown timer** does not sweep. If it fires while a
+Crossplane-made role exists, it is now `IamStack` that ends "delete
+failed" on the boundary, not `ClusterStack`. What stays is free (the
+boundary, the GitHub deploy role, the leftover role and policy) plus
+the bucket; `make aws-audit` reports them and `make aws-down`
+finishes.
+
+**Not proven:** unit tests and `cdk synth` pass, but no live session
+has run with this change. The cdk-nag exceptions are the same five;
+the two on the boundary moved with it.
 
 ## Related decisions
 

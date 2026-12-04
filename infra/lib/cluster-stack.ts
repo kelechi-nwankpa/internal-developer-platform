@@ -227,8 +227,8 @@ export class ClusterStack extends Stack {
 
     // ---------------------------------------------------------------
     // IAM for Crossplane's AWS providers (ADR-0041): one role each for
-    // the S3 and the IAM provider, limited to `idp-` names, and the
-    // permissions boundary every role they create must carry.
+    // the S3 and the IAM provider, limited to `idp-` names and to roles
+    // that carry the permissions boundary (which IamStack creates).
     // ---------------------------------------------------------------
     const crossplane = new CrossplaneRoles(this, 'Crossplane', { cluster: this.cluster });
 

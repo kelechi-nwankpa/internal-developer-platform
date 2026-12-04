@@ -18,7 +18,10 @@
 #                             nothing can recreate what step 2 removes
 #   2. sweep                  delete what the controllers left, straight
 #                             from AWS (repeat until nothing is left)
-#   3. destroy the rest       VPC, DNS zone, KMS, IAM, registry
+#   3. destroy the rest       VPC, DNS zone, KMS, IAM, registry. IamStack
+#                             holds the permissions boundary; AWS deletes
+#                             it only once no role carries it, which is
+#                             why it goes after the sweep (ADR-0041)
 #   4. audit                  scripts/aws-audit.sh decides the exit code
 #
 # WHY no kubectl ("delete the claims and let the controllers clean up"):

@@ -67,8 +67,9 @@ const kmsStack = new KmsStack(app, 'KmsStack', {
   env,
 });
 
-// IAM baseline — GitHub OIDC provider + deploy role (ADR-0009).
-new IamStack(app, 'IamStack', {
+// IAM baseline — GitHub OIDC provider + deploy role (ADR-0009), and the
+// permissions boundary for roles Crossplane creates (ADR-0041).
+const iamStack = new IamStack(app, 'IamStack', {
   env,
   githubOrg: 'kelechi-nwankpa',
   githubRepo: 'internal-developer-platform',
@@ -96,13 +97,18 @@ const dnsStack = new DnsStack(app, 'DnsStack', {
 
 // EKS control plane — Fargate-only (ADR-0010). Consumes the VPC, the
 // EKS secrets key and the DNS zone via cross-stack references.
-new ClusterStack(app, 'ClusterStack', {
+const clusterStack = new ClusterStack(app, 'ClusterStack', {
   env,
   vpc: vpcStack.vpc,
   eksSecretsKey: kmsStack.eksSecretsKey,
   hostedZone: dnsStack.hostedZone,
   zoneName,
 });
+// Crossplane's roles name the boundary in IamStack by its ARN, which
+// CDK cannot see. Said here so IamStack is deployed first and destroyed
+// last. An ordering for CDK only: no CloudFormation export, so the
+// teardown timer may still ask for both stacks at once.
+clusterStack.addStackDependency(iamStack, 'the workload permissions boundary');
 
 // Container image registries — 2 seed repos with immutable tags (ADR-0011).
 new RegistryStack(app, 'RegistryStack', {

@@ -9,7 +9,7 @@ including VAT ([COST.md](../COST.md)).
 try in 1 hour 38 minutes; the result is in the
 [Phase 9 log](../phases/phase-9-eks-activation.md). Times below are
 from that run. The "if / then" rows are still mostly predictions:
-only the boundary row in step 9 has happened.
+only the boundary row in step 9 has happened (and its cause is fixed since).
 
 ## The rules of the session
 
@@ -273,7 +273,7 @@ destroys the other stacks, and runs the audit. It must end with
 | If | Then |
 |---|---|
 | "TEARDOWN NOT VERIFIED" | Read the audit lines above it. Run `make aws-down` again; it is safe to repeat. Do not close the laptop until it is verified. |
-| `ClusterStack` ends "delete failed" on the boundary policy | Seen on 2026-12-03. A Crossplane-made role still used it. Do nothing: the script continues, the sweep deletes the role, and the same run ends verified. |
+| A stack ends "delete failed" on the boundary policy | A Crossplane-made role still uses it. Seen on 2026-12-03 in `ClusterStack`. Since 2026-12-04 the boundary is in `IamStack`, deleted after the sweep, so this should not happen again (not yet re-tested live). If it does: do nothing. The script continues, the sweep deletes the role, and the same run ends verified. |
 | The terminal shows nothing for 10 minutes during step 1/4 | Normal: the Fargate profiles go one at a time, then the cluster. `make aws-status` in a second terminal shows the progress. |
 | The audit lists "free leftovers" (NAT gateway, endpoints, keys) | AWS's tag listing lags. The NAT gateway must say `deleted` in `aws ec2 describe-nat-gateways`; keys are pending deletion for 7 days. |
 | You are out of time | `make aws-extend HOURS=1` moves the timer. It cannot go past 12 hours after the deploy. |
