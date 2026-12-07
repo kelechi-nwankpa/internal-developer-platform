@@ -40,7 +40,7 @@
     "@backstage/cli-defaults": "^0.1.6",
     "@backstage/e2e-test-utils": "^0.1.2",
     "@jest/environment-jsdom-abstract": "~30.5.2",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@types/jest": "^30.0.0",
     "jest": "~30.5.2",
     "jsdom": "^27.1.0",
