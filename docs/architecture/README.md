@@ -21,7 +21,7 @@ Rendered PNG/SVG copies are checked in alongside the source so GitHub renders th
 
 | File | Introduced in | Purpose |
 |---|---|---|
-| _(placeholder — first diagram lands in Phase 1)_ | Phase 1 | AWS baseline topology |
+| [01-big-picture.md](01-big-picture.md) | Phase 10 | What the platform is, who uses it, and what it connects to |
 
 ## References
 
