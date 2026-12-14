@@ -15,11 +15,43 @@
 | 2026-07-02 | Project started; no AWS resources yet | $0.00 | $0.00 |
 | 2026-07 | Phase 1: EKS baseline up for 23.3 hours across deploy/validate cycles (breakdown below) | $27.17 | $27.17 |
 | 2026-08 → 2026-11 | Idle: CostStack + Cost Explorer requests only (~$0.004/month) | $0.01 | $27.19 |
+| 2026-12 | Phase 9: one live EKS session on 2026-12-03, 98 minutes (breakdown below), plus four Cost Explorer requests | $0.83 | $28.02 |
 
 Updated after every session that touches AWS. Figures are from Cost
 Explorer (`aws ce get-cost-and-usage`, $0.01 per request), not estimates.
 
-**Status (2026-11-26): $27.19 of the $40 cap spent; about $12.80 left.**
+**Status (2026-12-14): $28.02 of the $40 cap spent; about $11.98 left.**
+The December figure was read on 2026-12-14. Cost Explorer still marks
+December as provisional until the month closes, so it can move by a few
+cents.
+
+### Where the December session's $0.83 went (Cost Explorer, read 2026-12-14)
+
+| Line item | USD |
+|---|---:|
+| NAT Gateway, hours and data ("EC2 - Other") | 0.29 |
+| Fargate (vCPU + memory) | 0.18 |
+| EKS control plane (standard support) | 0.11 |
+| S3 | 0.03 |
+| Load balancer | 0.03 |
+| KMS, EKS data transfer, VPC, Route 53 queries | 0.01 |
+| **Session subtotal** | **0.65** |
+| Tax (20% VAT), calculated | 0.13 |
+| Cost Explorer API, 4 requests on 2026-12-14, with VAT | 0.05 |
+| **Total** | **0.83** |
+
+- The estimate for a planned 3-hour session was ~$2.30. The session ran
+  98 minutes and cost about a third of that.
+- **Route 53 hosted zone: $0.00.** The zone lived under 12 hours, so the
+  $0.50 monthly charge did not apply.
+- **Reusable delegation set: $0.00.** No line for it on the bill from
+  2026-11-29 (the day it was created) to 2026-12-14.
+- EKS and Fargate charges do not carry the `Project=idp` tag in Cost
+  Explorer. They were read with a filter on the EKS service for the
+  session days, not with the tag filter that `make cost` uses. `make cost`
+  alone under-reports a session.
+
+Earlier status, kept for the record: on 2026-11-26, $27.19 was spent.
 The cap was $30 until 2026-11-26. AWS work was paused at $27.19 and
 Phase 9's $0 work was finished on kind first (offline EKS-readiness
 proofs, teardown, audit, timer). The extra $10 is for one planned live
