@@ -105,8 +105,8 @@ thead { display: table-header-group; }
     </div>
   </div>
   <div class="meta">
-    <div><b>State described</b>Repository at commit 27bccaf, Phases 0 to 9 complete, Phase 10 pending</div>
-    <div><b>Written</b>6 December 2026</div>
+    <div><b>State described</b>Phases 0 to 9 complete, Phase 10 in progress</div>
+    <div><b>Updated</b>14 December 2026</div>
     <div><b>Repository</b>github.com/kelechi-nwankpa/<br>internal-developer-platform</div>
   </div>
 </div>
@@ -168,7 +168,7 @@ thead { display: table-header-group; }
 <tr><td>Time to first deployment</td><td>Days</td><td>Minutes</td></tr>
 </tbody>
 </table>
-<p class="small">These are design targets taken from industry benchmarks, not measurements of this system. The README says so too.</p>
+<p class="small">These are design targets taken from industry benchmarks, not measurements of this system. What was measured is in the README.</p>
 
 <h2>Who uses it</h2>
 <p><b>Application developers</b> use the portal to create services and see their health. <b>The platform owner (you)</b> maintains the template, the in-cluster components, the AWS code and the runbooks.</p>
@@ -191,11 +191,11 @@ thead { display: table-header-group; }
 </table>
 
 <h2>Where it stands today</h2>
-<div class="two"><div><table><thead><tr><th style="width:8mm">#</th><th>Phase</th><th style="width:21mm">Status</th></tr></thead><tbody><tr><td>0</td><td>Foundations: repository, decisions, guardrails</td><td><span class="pill g">Done</span></td></tr><tr><td>1</td><td>AWS baseline in CDK</td><td><span class="pill g">Done</span></td></tr><tr><td>2</td><td>Cluster add-ons: ArgoCD, certificates, secrets, DNS</td><td><span class="pill g">Done</span></td></tr><tr><td>3</td><td>Observability: metrics, logs, traces</td><td><span class="pill g">Done</span></td></tr><tr><td>4</td><td>Crossplane and the bucket API</td><td><span class="pill g">Done</span></td></tr><tr><td>5</td><td>Backstage portal</td><td><span class="pill g">Done</span></td></tr></tbody></table></div><div><table><thead><tr><th style="width:8mm">#</th><th>Phase</th><th style="width:21mm">Status</th></tr></thead><tbody><tr><td>6</td><td>Service template and first real service</td><td><span class="pill g">Done</span></td></tr><tr><td>7</td><td>Build and deploy pipeline</td><td><span class="pill g">Done</span></td></tr><tr><td>8</td><td>Security hardening</td><td><span class="pill g">Done</span></td></tr><tr><td>9</td><td>EKS, cost controls, recovery (4 Dec 2026)</td><td><span class="pill g">Done</span></td></tr><tr><td>10</td><td>Polish for showcase: demo, diagrams</td><td><span class="pill y">Not started</span></td></tr></tbody></table></div></div>
+<div class="two"><div><table><thead><tr><th style="width:8mm">#</th><th>Phase</th><th style="width:21mm">Status</th></tr></thead><tbody><tr><td>0</td><td>Foundations: repository, decisions, guardrails</td><td><span class="pill g">Done</span></td></tr><tr><td>1</td><td>AWS baseline in CDK</td><td><span class="pill g">Done</span></td></tr><tr><td>2</td><td>Cluster add-ons: ArgoCD, certificates, secrets, DNS</td><td><span class="pill g">Done</span></td></tr><tr><td>3</td><td>Observability: metrics, logs, traces</td><td><span class="pill g">Done</span></td></tr><tr><td>4</td><td>Crossplane and the bucket API</td><td><span class="pill g">Done</span></td></tr><tr><td>5</td><td>Backstage portal</td><td><span class="pill g">Done</span></td></tr></tbody></table></div><div><table><thead><tr><th style="width:8mm">#</th><th>Phase</th><th style="width:21mm">Status</th></tr></thead><tbody><tr><td>6</td><td>Service template and first real service</td><td><span class="pill g">Done</span></td></tr><tr><td>7</td><td>Build and deploy pipeline</td><td><span class="pill g">Done</span></td></tr><tr><td>8</td><td>Security hardening</td><td><span class="pill g">Done</span></td></tr><tr><td>9</td><td>EKS, cost controls, recovery (4 Dec 2026)</td><td><span class="pill g">Done</span></td></tr><tr><td>10</td><td>Polish for showcase: demo, diagrams</td><td><span class="pill y">In progress</span></td></tr></tbody></table></div></div>
 <div class="note"><b>Two facts that shape everything</b>
 <ul>
 <li><b>It runs on a laptop by default.</b> The full platform lives on a local <code>kind</code> cluster and costs nothing. AWS is switched on for a few hours at a time and then removed.</li>
-<li><b>There is a hard spending limit of $40 in total.</b> $27.19 was spent up to November 2026. The one live EKS session on 3 December 2026 is estimated at under $1, with the real figure due from the bill after 7 December.</li>
+<li><b>There is a hard spending limit of $40 in total.</b> $28.02 was spent up to 14 December 2026. The one live EKS session, on 3 December 2026, cost $0.83.</li>
 </ul></div>
 
 <!-- 2 -->
@@ -322,6 +322,8 @@ curl -k --resolve platform-hello.idp.seniormankelz.dev:443:127.0.0.1 \
 <tr><td><code>catalog/</code></td><td>The catalogue entries Backstage shows: people, systems, components, APIs.</td><td><code>catalog/owners.yaml</code></td></tr>
 <tr><td><code>.github/workflows/</code></td><td>Three pipelines: checks for this repository, the portal image build, and the reusable pipeline every service calls.</td><td><code>reusable-service-ci.yml</code></td></tr>
 <tr><td><code>scripts/</code></td><td>Shell scripts behind the make targets: preflight, bootstrap, teardown, audit, and offline tests.</td><td><code>scripts/aws-down.sh</code></td></tr>
+<tr><td><code>docs/architecture/</code></td><td>Four diagrams: the big picture, what runs in the cluster, one service from form to live, and the AWS layout.</td><td><code>docs/architecture/README.md</code></td></tr>
+<tr><td><code>docs/handbook/</code></td><td>The source of this handbook. <code>make handbook</code> builds the PDF.</td><td><code>docs/handbook/handbook.html</code></td></tr>
 <tr><td><code>docs/adr/</code></td><td>41 decision records. Each explains one choice, the options rejected, and why.</td><td><code>docs/adr/README.md</code></td></tr>
 <tr><td><code>docs/phases/</code></td><td>The build log, one file per phase, including every bug met and how it was fixed.</td><td><code>docs/phases/README.md</code></td></tr>
 <tr><td><code>docs/runbooks/</code></td><td>Step-by-step procedures for known failures and for an AWS session.</td><td><code>docs/runbooks/kind-recovery.md</code></td></tr>
@@ -810,7 +812,7 @@ Also check that <code>platform/gateway-eks/certificate.yaml</code> names <code>l
 <tr><td style="width:44mm">Length</td><td>98 minutes, against 3 hours planned</td></tr>
 <tr><td>Result</td><td>Every step passed first time. No controller was refused a permission.</td></tr>
 <tr><td>Milestones</td><td>Stacks up at minute 29, first answer from <code>/hello</code> at minute 45, real certificate at minute 52, teardown from minute 66 to 98</td></tr>
-<tr><td>Cost</td><td>Estimated under $1. The real figure is not yet recorded.</td></tr>
+<tr><td>Cost</td><td>$0.83 including tax, read from the bill on 14 December 2026.</td></tr>
 <tr><td>After teardown</td><td>The audit found nothing still billing.</td></tr>
 </tbody>
 </table>
@@ -988,7 +990,7 @@ vault secrets enable -path=secret -version=2 kv
 <tbody>
 <tr><td>July 2026</td><td>Phase 1: the EKS baseline ran 23.3 hours</td><td>$27.17</td><td>$27.17</td></tr>
 <tr><td>August to November 2026</td><td>Idle: guardrails and cost queries only</td><td>$0.01</td><td>$27.19</td></tr>
-<tr><td>3 December 2026</td><td>Phase 9: one live session of 98 minutes</td><td>Under $1 (estimate)</td><td>Not yet recorded</td></tr>
+<tr><td>3 December 2026</td><td>Phase 9: one live session of 98 minutes</td><td>$0.83</td><td>$28.02</td></tr>
 </tbody>
 </table>
 <h2>Why Phase 1 cost so much</h2>
@@ -1032,7 +1034,6 @@ vault secrets enable -path=secret -version=2 kv
 <tr><td>12</td><td>Base images float or age silently</td><td>The portal's base image is not pinned; pinned images have no update bot.</td></tr>
 <tr><td>13</td><td>Unused AWS pieces: the logs key, both image repositories, the GitHub deploy role</td><td>Created each session and never used. Either use them or remove them.</td></tr>
 <tr><td>14</td><td>Budget alarms count only tagged resources</td><td>The Phase 1 log says tags caught 27% of spend. There is no alarm on the account total.</td></tr>
-<tr><td>15</td><td><code>docs/architecture/</code> has no diagrams</td><td>The folder is a placeholder. Phase 10 was meant to add them.</td></tr>
 </tbody>
 </table>
 
@@ -1041,10 +1042,8 @@ vault secrets enable -path=secret -version=2 kv
 <table>
 <thead><tr><th style="width:56mm">File</th><th>What is out of date</th></tr></thead>
 <tbody>
-<tr><td><code>README.md</code></td><td>Says the project is in Phase 0, shows every phase as pending, has no quickstart, and names AWS Secrets Manager where Vault is used.</td></tr>
-<tr><td><code>platform/README.md</code></td><td>Describes Ingress, a load balancer controller on the laptop, and four request types. Only the bucket exists; the gateway replaced Ingress.</td></tr>
 <tr><td><code>docs/phases/phase-1-baseline.md</code></td><td>Describes the old design: Kubernetes 1.31, nine endpoints, no NAT gateway. History only.</td></tr>
-<tr><td><code>docs/COST.md</code></td><td>The alarm runbook mentions $10 and $25 alarms that do not exist; the December session is not recorded yet.</td></tr>
+<tr><td><code>docs/COST.md</code></td><td>The alarm runbook mentions $10 and $25 alarms that do not exist.</td></tr>
 <tr><td><code>CLAUDE.md</code></td><td>Lists alarms at $5, $15 and $30; the code also has $50.</td></tr>
 <tr><td><code>docs/runbooks/kind-recovery.md</code></td><td>The rebuild section lists only the first 7 applications and omits entering the MinIO and alert-email secrets.</td></tr>
 <tr><td><code>platform/minio/README.md</code></td><td>Shows a Vault command with the wrong mount, which returns 403. Other notes still describe MinIO as a chart and a StatefulSet.</td></tr>
@@ -1059,7 +1058,6 @@ vault secrets enable -path=secret -version=2 kv
 <ul>
 <li>Whether network rules are enforced on EKS Fargate. On the laptop, behaviour shows they are enforced.</li>
 <li>Whether the first pipeline run of a brand-new service fails because the skeleton has no <code>.trivyignore</code> file.</li>
-<li>Whether a reserved nameserver set carries any charge. A check of the bill is due with the December figure.</li>
 </ul>
 
 <!-- 14 -->
@@ -1110,7 +1108,7 @@ vault secrets enable -path=secret -version=2 kv
 <tr><td>4</td><td>Break things on purpose: restart the Vault pod and recover; edit a Deployment by hand and watch ArgoCD undo it; try to run a pod with <code>:latest</code>.</td><td>You recovered each time using only the runbooks.</td></tr>
 <tr><td>5</td><td>Create a real service through the Backstage form and take it to a live route. This is gap 1 in chapter 13.</td><td>A second service answers over HTTPS on the laptop.</td></tr>
 <tr><td>6</td><td>Run every offline test. Read <code>infra/bin/idp.ts</code> and <code>cluster-stack.ts</code> alongside chapter 8. Read the EKS runbook.</td><td>You can say what each stack is for and who holds which role.</td></tr>
-<tr><td>7</td><td>Fix the out-of-date documents in chapter 13, starting with <code>README.md</code>. Decide which gaps you will close.</td><td>The README describes the platform as it is.</td></tr>
+<tr><td>7</td><td>Fix the out-of-date documents in chapter 13, starting with the rebuild section of <code>kind-recovery.md</code>. Decide which gaps you will close.</td><td>The rebuild runbook covers all 28 applications.</td></tr>
 </tbody>
 </table>
 <p class="small">An AWS session is deliberately not in the first week. Run one only after the laptop holds no surprises, and only with budget room confirmed by <code>make aws-preflight</code>.</p>
