@@ -1,6 +1,6 @@
 # kind-recovery.md — recovering the local `kind-idp` cluster
 
-Covers four distinct failure modes, ordered from least to most invasive. Read the section matching your symptom; don't do more work than you have to.
+Covers eight failure modes. The first four are ordered from least to most invasive. Read the section matching your symptom; don't do more work than you have to.
 
 ## Prerequisites
 
@@ -211,7 +211,7 @@ Any of:
 
 - **Total data loss on the cluster.** Every PVC is gone, so Vault's storage (containing the unseal state) is wiped, ArgoCD's history is gone, everything.
 - No AWS impact — kind is 100% local.
-- Recovery time: ~15–20 minutes including Vault re-configuration.
+- Recovery time: the ~15–20 minutes measured in Phase 2 covered 7 applications and no platform secrets. With 28 applications and six secrets to enter (Step 5), allow about an hour. The full path has not been re-timed.
 
 ### Diagnosis
 
@@ -277,19 +277,21 @@ Wait ~5–10 minutes for all child Applications to reconcile. Monitor:
 watch kubectl get applications -n argocd
 ```
 
-Expect this sequence to appear + become Synced/Healthy:
+ArgoCD creates **28 applications** from `platform/argocd/apps/`. They do not all become healthy at this step, and that is expected:
 
-1. `root` — immediately Synced/Healthy (empty diff — child Apps not yet created)
-2. `cert-manager` + `cert-manager-issuers` — ~2 min
-3. `external-secrets` + `external-secrets-stores` — ~2 min (SecretStore initially reports Invalid until Vault ready)
-4. `vault` + `vault-config` — ~2 min, but **vault-0 pod comes up `0/1` because SEALED** — this is expected and correct
-5. `external-dns` — ~1 min
+| Group | Applications | State after this step |
+|---|---|---|
+| Need nothing from Vault | `root`, `namespaces`, `cert-manager`, `cert-manager-issuers`, `external-secrets`, `external-dns`, `metrics-server`, `kyverno`, `kyverno-policies`, `envoy-gateway`, `gateway`, `crossplane`, `network-policies`, `argocd-config` | Synced and Healthy within about 10 minutes |
+| Vault itself | `vault`, `vault-config` | Synced, but pod `vault-0` shows `0/1` because Vault is **sealed**. Fixed in Step 4 |
+| Wait for a secret from Vault | `external-secrets-stores`, `minio-config`, `observability-config`, `loki`, `tempo`, `alloy`, `otel-collector`, `crossplane-providers`, `kube-prometheus-stack`, `monitoring-servicemonitors`, `backstage-rbac`, `backstage`, `platform-hello` | Progressing or Degraded until Steps 4 and 5 are done |
 
-Total: 7 Applications, ~5–10 min after bootstrap-root.
+The third group is listed from the manifests: each of those applications holds an `ExternalSecret`, or depends on MinIO, which does. The grouping has not been confirmed by a timed rebuild.
 
 #### Step 4: Re-initialise and re-configure Vault (~10 min)
 
-**All Vault state is gone.** Init, unseal, and reconfigure from scratch. **This will generate new unseal keys and a new root token — you MUST update the password manager entry.**
+**If you have a backup** made with `make vault-backup`, restore it with [Failure Mode 8](#failure-mode-8-vaults-data-is-gone-node-deleted-docker-disk-reset-volume-wiped) instead of this step. The secrets come back with the data, so you also skip Step 5. You need the unseal keys that were valid when the backup was taken. That section says what has and has not been tested.
+
+**Without a backup, all Vault state is gone.** Init, unseal, and reconfigure from scratch. **This will generate new unseal keys and a new root token — you MUST update the password manager entry.**
 
 ```bash
 # 4a. Init — SAVE THE 5 UNSEAL KEYS AND ROOT TOKEN to your password manager IMMEDIATELY.
@@ -363,7 +365,59 @@ exit
 
 **Note:** the `vault-tokenreview-binding` ClusterRoleBinding is now committed in git (`platform/vault/clusterrolebinding-tokenreview.yaml`) and will be recreated automatically by the `vault-config` ArgoCD Application. No manual `kubectl create clusterrolebinding` needed after Task 2.4.j.
 
-#### Step 5: Verify end-to-end (optional but recommended)
+#### Step 5: Enter the platform's secrets
+
+A new Vault is empty. Six paths must be filled before the applications in the third group of Step 3 can start. **Values are never written in this repository**; they come from your password manager or are chosen fresh.
+
+| Vault path (under `secret/`) | Keys | Used by | Where the value comes from |
+|---|---|---|---|
+| `minio/root` | `rootUser`, `rootPassword` | MinIO, the log and trace stores, Crossplane's MinIO provider | Choose new ones. MinIO starts empty on a rebuilt cluster |
+| `backstage/postgres` | `user-password`, `admin-password` | The portal's database | Choose new ones. The database is created fresh with them |
+| `backstage/github-app` | `appId`, `clientId`, `installationId`, `privateKey` | The portal's "create a service" form | The GitHub App's settings page and its private key file |
+| `backstage/github-oauth` | `clientId`, `clientSecret` | Sign-in to the portal | The GitHub OAuth app; steps in the header of `platform/backstage/rbac/externalsecret-github-oauth.yaml` |
+| `backstage/argocd` | `username`, `password`, `token` | The portal's ArgoCD view | Steps in the header of `platform/backstage/rbac/externalsecret-argocd.yaml` |
+| `monitoring/alertmanager-smtp` | `username`, `password`, `to` | Alert emails | The sending mailbox, its app password, and the address that receives alerts |
+
+A service made from the template also reads `secret/<owner>/<service-name>`. `platform-hello` does not use one.
+
+Enter each path from inside the Vault pod, so the values stay out of your Mac's shell history:
+
+```bash
+kubectl -n vault exec -it vault-0 -- sh
+```
+
+Inside the pod:
+
+```sh
+vault login
+# Paste the root token from Step 4a
+
+# One command per path. Replace each <...> with the real value.
+vault kv put -mount=secret minio/root rootUser=<user> rootPassword=<password>
+
+# A key whose value is a file (the GitHub App private key) is read with @:
+#   privateKey=@/tmp/app-key.pem
+# Copy the file in first with `kubectl cp`, and delete it from the pod afterwards.
+
+exit
+```
+
+The mount is `secret`. A command that names another mount is refused with a 403.
+
+External Secrets retries on its own, but slowly after many failures. To pick the new values up at once:
+
+```bash
+kubectl -n external-secrets rollout restart deployment external-secrets
+kubectl get externalsecret -A        # every row should reach SecretSynced
+```
+
+When the platform's secrets are in, take a backup so the next rebuild can skip this step:
+
+```bash
+make vault-backup
+```
+
+#### Step 6: Verify end-to-end (optional but recommended)
 
 ```bash
 # ClusterSecretStore should now report Ready: True after Vault is unsealed:
@@ -406,6 +460,12 @@ kubectl get secret test-from-vault -n default -o jsonpath='{.data.password}' | b
 # Cleanup:
 kubectl delete externalsecret test-from-vault -n default
 kubectl delete secret test-from-vault -n default
+```
+
+Last, confirm the whole platform:
+
+```bash
+kubectl get applications -n argocd   # all 28 Synced and Healthy
 ```
 
 **Cluster is fully recovered.**
