@@ -378,3 +378,27 @@ argocd-bootstrap-root: ## apply the app-of-apps root Application (one-time; ever
 portal-run: ## [Phase 5+] run Backstage locally
 	@printf "$(RED)Not yet implemented — arrives in Phase 5.$(RESET)\n"
 	@exit 1
+
+# ---------------------------------------------------------------------------
+# Handbook
+# ---------------------------------------------------------------------------
+# The engineering handbook is one HTML file. Chrome prints it to PDF, so the
+# build needs no extra tools. The PDF lands in a git-ignored dist/ folder:
+# the HTML is the source, the PDF is an output.
+
+HANDBOOK_SRC := docs/handbook/handbook.html
+HANDBOOK_PDF := docs/handbook/dist/IDP-Engineering-Handbook.pdf
+CHROME ?= /Applications/Google Chrome.app/Contents/MacOS/Google Chrome
+
+.PHONY: handbook
+handbook: ## build the engineering handbook PDF from docs/handbook/handbook.html (needs Google Chrome)
+	@if [ ! -x "$(CHROME)" ]; then \
+		printf "$(RED)   Google Chrome not found at '$(CHROME)'. Pass CHROME=/path/to/chrome.$(RESET)\n"; \
+		exit 1; \
+	fi
+	@mkdir -p $(dir $(HANDBOOK_PDF))
+	@printf "$(BLUE)==> Printing $(HANDBOOK_SRC) to PDF$(RESET)\n"
+	@"$(CHROME)" --headless=new --disable-gpu --no-pdf-header-footer \
+		--print-to-pdf="$(CURDIR)/$(HANDBOOK_PDF)" "file://$(CURDIR)/$(HANDBOOK_SRC)" >/dev/null 2>&1
+	@test -s $(HANDBOOK_PDF) || { printf "$(RED)   No PDF was written.$(RESET)\n"; exit 1; }
+	@printf "$(GREEN)   Wrote $(HANDBOOK_PDF)$(RESET)\n"

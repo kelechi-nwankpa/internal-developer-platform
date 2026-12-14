@@ -1,0 +1,1228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Internal Developer Platform: Engineering Handbook</title>
+<style>
+@page { size: A4; margin: 18mm 16mm 20mm 16mm;
+  @bottom-center { content: "IDP Engineering Handbook  ·  page " counter(page); font-family: Helvetica, Arial, sans-serif; font-size: 8pt; color: #777; } }
+@page :first { @bottom-center { content: ""; } }
+:root { --ink:#1c2430; --muted:#5b6675; --line:#d6dce4; --soft:#f3f6f9; --accent:#1f5fa8; --accent-soft:#e6eff9; --warn:#9a5b00; --warn-soft:#fff4e0; --ok:#1d6b45; --ok-soft:#e5f4ec; --bad:#a02626; --bad-soft:#fbeaea; }
+* { box-sizing: border-box; }
+html { font-size: 10.2pt; }
+body { font-family: -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink); line-height: 1.5; margin: 0; }
+h1 { font-size: 22pt; line-height: 1.2; margin: 0 0 4mm; break-before: page; color: var(--ink); border-bottom: 2.5pt solid var(--accent); padding-bottom: 3mm; }
+h1 .num { color: var(--accent); margin-right: 3mm; }
+h2 { font-size: 14pt; margin: 8mm 0 2.5mm; color: var(--accent); break-after: avoid; }
+h3 { font-size: 11.2pt; margin: 5mm 0 1.5mm; break-after: avoid; }
+p { margin: 0 0 2.6mm; }
+ul, ol { margin: 0 0 3mm; padding-left: 5.5mm; }
+li { margin-bottom: 1mm; }
+code { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 8.8pt; background: var(--soft); padding: 0.2mm 1mm; border-radius: 2px; word-break: break-word; }
+pre { font-family: "SF Mono", Menlo, Consolas, monospace; font-size: 8.4pt; background: #111a26; color: #e8edf3; padding: 3mm 4mm; border-radius: 4px; line-height: 1.45; white-space: pre-wrap; word-break: break-word; margin: 0 0 3.5mm; break-inside: avoid; }
+pre .c { color: #8fa3b8; }
+table { border-collapse: collapse; width: 100%; margin: 0 0 4mm; font-size: 9.2pt; }
+th { text-align: left; background: var(--accent-soft); color: #173f6e; padding: 1.8mm 2.2mm; border: 0.5pt solid var(--line); vertical-align: top; }
+td { padding: 1.7mm 2.2mm; border: 0.5pt solid var(--line); vertical-align: top; }
+tr { break-inside: avoid; }
+thead { display: table-header-group; }
+.lead { font-size: 11.5pt; color: var(--muted); margin-bottom: 5mm; }
+.note, .warn, .ok, .bad { border-left: 3pt solid var(--accent); background: var(--accent-soft); padding: 2.5mm 3.5mm; margin: 0 0 4mm; border-radius: 0 4px 4px 0; break-inside: avoid; }
+.warn { border-color: #d98a00; background: var(--warn-soft); }
+.ok { border-color: var(--ok); background: var(--ok-soft); }
+.bad { border-color: var(--bad); background: var(--bad-soft); }
+.note b:first-child, .warn b:first-child, .ok b:first-child, .bad b:first-child { display: block; margin-bottom: 0.8mm; }
+.note p:last-child, .warn p:last-child, .ok p:last-child, .bad p:last-child, .note ul:last-child, .warn ul:last-child, .bad ul:last-child, .ok ul:last-child { margin-bottom: 0; }
+.card { border: 0.7pt solid var(--line); border-radius: 5px; margin: 0 0 5mm; break-inside: avoid; overflow: hidden; }
+.card > .hd { background: var(--ink); color: #fff; padding: 2mm 3.5mm; font-weight: 700; font-size: 11pt; display: flex; justify-content: space-between; gap: 4mm; }
+.card > .hd span { font-weight: 400; font-size: 8.6pt; color: #c9d4e2; text-align: right; }
+.card table { margin: 0; }
+.card td { border-left: 0; border-right: 0; }
+.card tr:last-child td { border-bottom: 0; }
+.card td:first-child { width: 27mm; font-weight: 700; color: var(--muted); background: var(--soft); border-right: 0.5pt solid var(--line); font-size: 8.6pt; text-transform: uppercase; letter-spacing: 0.02em; }
+.card td ul { margin: 0; padding-left: 4.5mm; }
+.card.long { break-inside: auto; }
+/* cover */
+.cover { height: 250mm; display: flex; flex-direction: column; justify-content: space-between; }
+.cover .top { margin-top: 28mm; }
+.cover .tag { font-size: 10pt; letter-spacing: 0.16em; text-transform: uppercase; color: var(--accent); font-weight: 700; }
+.cover .title { font-size: 38pt; line-height: 1.08; font-weight: 800; margin: 6mm 0 6mm; border: 0; padding: 0; }
+.cover .sub { font-size: 14pt; color: var(--muted); max-width: 150mm; }
+.cover .meta { border-top: 1pt solid var(--line); padding-top: 5mm; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6mm; font-size: 9.4pt; }
+.cover .meta b { display: block; color: var(--muted); font-size: 8pt; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 1mm; }
+.strip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3mm; margin: 12mm 0 0; }
+.strip div { background: var(--soft); border-radius: 5px; padding: 4mm; }
+.strip b { display: block; font-size: 17pt; color: var(--accent); }
+.strip span { font-size: 8.8pt; color: var(--muted); }
+/* toc */
+.toc { columns: 2; column-gap: 10mm; font-size: 10pt; }
+.toc a { color: var(--ink); text-decoration: none; }
+.toc .part { font-weight: 700; color: var(--accent); margin: 4mm 0 1.5mm; break-after: avoid; text-transform: uppercase; font-size: 8.6pt; letter-spacing: 0.08em; }
+.toc .part:first-child { margin-top: 0; }
+.toc div.i { margin-bottom: 1.2mm; break-inside: avoid; }
+.toc .n { display: inline-block; width: 7mm; color: var(--accent); font-weight: 700; }
+/* diagrams */
+.dia { border: 0.7pt solid var(--line); border-radius: 5px; padding: 4mm; margin: 0 0 4.5mm; background: #fff; break-inside: avoid; }
+.dia .cap { font-size: 8.6pt; color: var(--muted); margin-top: 2.5mm; text-align: center; }
+.floor { border-radius: 5px; padding: 3mm 3.5mm; margin-bottom: 2.2mm; }
+.floor .t { font-weight: 700; font-size: 10pt; margin-bottom: 1.6mm; }
+.floor .t small { font-weight: 400; color: var(--muted); font-size: 8.6pt; margin-left: 2mm; }
+.f3 { background: #e9f1fb; border: 0.7pt solid #b9d0ec; }
+.f2 { background: #eaf5ee; border: 0.7pt solid #b8dcc6; }
+.f1 { background: #fdf3e2; border: 0.7pt solid #ecd3a4; }
+.git { background: #f1ecf9; border: 0.7pt solid #cfc0ea; }
+.chips { display: flex; flex-wrap: wrap; gap: 1.5mm; }
+.chip { background: #fff; border: 0.6pt solid #b8c2ce; border-radius: 3px; padding: 0.9mm 2mm; font-size: 8.6pt; }
+.flow { display: flex; align-items: stretch; gap: 0; flex-wrap: nowrap; }
+.flow .b { flex: 1; background: var(--soft); border: 0.7pt solid #b8c2ce; border-radius: 4px; padding: 2mm; font-size: 8.4pt; text-align: center; display: flex; flex-direction: column; justify-content: center; }
+.flow .b b { display: block; font-size: 8.8pt; color: var(--accent); }
+.flow .a { flex: 0 0 5mm; display: flex; align-items: center; justify-content: center; color: #7a8696; font-size: 11pt; }
+.steps { counter-reset: s; list-style: none; padding: 0; }
+.steps > li { counter-increment: s; position: relative; padding: 0 0 0 10mm; margin-bottom: 3mm; break-inside: avoid; }
+.steps > li::before { content: counter(s); float: left; margin-left: -10mm; width: 6.5mm; height: 6.5mm; border-radius: 50%; background: var(--accent); color: #fff; font-weight: 700; font-size: 9pt; display: flex; align-items: center; justify-content: center; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+.small { font-size: 8.8pt; color: var(--muted); }
+.pill { display: inline-block; border-radius: 9px; padding: 0 2mm; font-size: 8pt; font-weight: 700; }
+.pill.g { background: var(--ok-soft); color: var(--ok); }
+.pill.y { background: var(--warn-soft); color: var(--warn); }
+.pill.r { background: var(--bad-soft); color: var(--bad); }
+.nb { break-inside: avoid; }
+</style>
+</head>
+<body>
+
+<!-- COVER -->
+<div class="cover">
+  <div class="top">
+    <div class="tag">Engineering handbook</div>
+    <div class="title">Internal Developer Platform</div>
+    <div class="sub">What the platform is, every part in it and what each part does, how to run it, how to fix it, and what to do in your first week as its owner.</div>
+    <div class="strip">
+      <div><b>3</b><span>layers: portal, in-cluster platform, AWS</span></div>
+      <div><b>28</b><span>ArgoCD applications on the local cluster</span></div>
+      <div><b>8</b><span>CDK stacks on AWS</span></div>
+      <div><b>41</b><span>recorded architecture decisions</span></div>
+    </div>
+  </div>
+  <div class="meta">
+    <div><b>State described</b>Repository at commit 27bccaf, Phases 0 to 9 complete, Phase 10 pending</div>
+    <div><b>Written</b>6 December 2026</div>
+    <div><b>Repository</b>github.com/kelechi-nwankpa/<br>internal-developer-platform</div>
+  </div>
+</div>
+
+<!-- HOW TO READ + TOC -->
+<h1>How to read this handbook</h1>
+<p class="lead">You do not need to read it front to back. Pick the path that matches what you need today.</p>
+<table>
+<thead><tr><th style="width:42mm">If you want to…</th><th>Read</th><th style="width:22mm">Time</th></tr></thead>
+<tbody>
+<tr><td>Understand what this is</td><td>Chapters 1 to 3. They give you the whole system in plain words, with one picture and one worked example.</td><td>15 minutes</td></tr>
+<tr><td>Know every part</td><td>Chapters 4 to 9. One card per component: its job, how it is installed, what it talks to, why it was chosen, and what to watch for.</td><td>60 minutes</td></tr>
+<tr><td>Run it yourself</td><td>Chapter 10 (local cluster) and chapter 9 (an AWS session).</td><td>Half a day, hands on</td></tr>
+<tr><td>Fix something broken</td><td>Chapter 11. Start from the symptom table.</td><td>As needed</td></tr>
+<tr><td>Take ownership</td><td>Chapter 14 (what to change so it is yours, and a first-week plan) and chapter 13 (what is unfinished).</td><td>30 minutes</td></tr>
+</tbody>
+</table>
+<div class="note"><b>How this was written</b>Every statement comes from the files in the repository as they stand at commit 27bccaf, not from memory. Where the written logs and the actual files disagree, this handbook reports the files and lists the disagreement in chapter 13. A few facts could not be confirmed from files alone; those are marked "not confirmed".</div>
+
+<h2>Contents</h2>
+<div class="toc">
+  <div class="part">Part A: understand it</div>
+  <div class="i"><span class="n">1</span><a href="#c1">The platform in one page</a></div>
+  <div class="i"><span class="n">2</span><a href="#c2">The mental model</a></div>
+  <div class="i"><span class="n">3</span><a href="#c3">One service, start to finish</a></div>
+  <div class="i"><span class="n">4</span><a href="#c4">Map of the repository</a></div>
+  <div class="part">Part B: every part</div>
+  <div class="i"><span class="n">5</span><a href="#c5">The in-cluster platform</a></div>
+  <div class="i"><span class="n">6</span><a href="#c6">The developer-facing layer</a></div>
+  <div class="i"><span class="n">7</span><a href="#c7">The security model</a></div>
+  <div class="i"><span class="n">8</span><a href="#c8">The AWS layer</a></div>
+  <div class="i"><span class="n">9</span><a href="#c9">Running a session on AWS</a></div>
+  <div class="part">Part C: operate it</div>
+  <div class="i"><span class="n">10</span><a href="#c10">Running it on your laptop</a></div>
+  <div class="i"><span class="n">11</span><a href="#c11">When things break</a></div>
+  <div class="i"><span class="n">12</span><a href="#c12">Cost</a></div>
+  <div class="part">Part D: own it</div>
+  <div class="i"><span class="n">13</span><a href="#c13">What is unfinished or out of date</a></div>
+  <div class="i"><span class="n">14</span><a href="#c14">Taking ownership</a></div>
+  <div class="part">Reference</div>
+  <div class="i"><span class="n">15</span><a href="#c15">Decision index (all 41 ADRs)</a></div>
+  <div class="i"><span class="n">16</span><a href="#c16">Glossary</a></div>
+</div>
+
+<!-- 1 -->
+<h1 id="c1"><span class="num">1</span>The platform in one page</h1>
+<p class="lead">A developer fills in a form. About ten minutes later their service is running at an HTTPS address, with a storage bucket, dashboards and security rules already attached, and nobody touched AWS or Kubernetes by hand.</p>
+
+<h2>The problem it solves</h2>
+<p>In a growing engineering organisation, starting a new service usually costs one to three days of a platform team's time: create the repository, the cloud resources, the Kubernetes namespace, the build pipeline, DNS, certificates, secrets and dashboards. Every team does it slightly differently, so security settings drift and the platform team becomes a queue.</p>
+
+<h2>The solution</h2>
+<p>An <b>internal developer platform</b>: a self-service portal in front of an automated system. The developer asks for a service in the portal. The platform creates everything from a tested template, and the result is correct by construction because nobody hand-builds anything.</p>
+<table>
+<thead><tr><th>Measure</th><th>Doing it by hand</th><th>With this platform (design target)</th></tr></thead>
+<tbody>
+<tr><td>Time to onboard a new service</td><td>About 2 days</td><td>About 10 minutes</td></tr>
+<tr><td>New services that meet the security rules</td><td>About 60%</td><td>100%, because the template includes them</td></tr>
+<tr><td>Time to first deployment</td><td>Days</td><td>Minutes</td></tr>
+</tbody>
+</table>
+<p class="small">These are design targets taken from industry benchmarks, not measurements of this system. The README says so too.</p>
+
+<h2>Who uses it</h2>
+<p><b>Application developers</b> use the portal to create services and see their health. <b>The platform owner (you)</b> maintains the template, the in-cluster components, the AWS code and the runbooks.</p>
+
+<h2>What it is built from</h2>
+<table>
+<thead><tr><th style="width:38mm">Need</th><th style="width:44mm">Tool</th><th>In one sentence</th></tr></thead>
+<tbody>
+<tr><td>Portal</td><td>Backstage</td><td>The website with the "create a service" form and the service catalogue.</td></tr>
+<tr><td>Where things run</td><td>Kubernetes: <code>kind</code> on a laptop, EKS on AWS</td><td>Runs containers. The same manifests work on both.</td></tr>
+<tr><td>Deployment</td><td>ArgoCD</td><td>Reads Git and makes the cluster match it.</td></tr>
+<tr><td>Cloud resources per service</td><td>Crossplane</td><td>Turns a short YAML request into a real bucket.</td></tr>
+<tr><td>Base AWS infrastructure</td><td>AWS CDK (TypeScript)</td><td>Code that creates the network, the cluster, DNS and permissions.</td></tr>
+<tr><td>Build pipeline</td><td>GitHub Actions</td><td>Tests, builds, scans and signs each image, then records the new version in Git.</td></tr>
+<tr><td>Secrets</td><td>Vault and External Secrets Operator</td><td>Vault stores them; the operator copies them into the cluster.</td></tr>
+<tr><td>Traffic and HTTPS</td><td>Envoy Gateway, cert-manager, external-dns</td><td>The front door, its certificate, and its DNS name.</td></tr>
+<tr><td>Rules</td><td>Kyverno, NetworkPolicy, Pod Security Standards</td><td>Refuse pods and traffic that break the rules.</td></tr>
+<tr><td>Visibility</td><td>Prometheus, Grafana, Loki, Tempo, OpenTelemetry</td><td>Numbers, logs and request traces, and alerts by email.</td></tr>
+</tbody>
+</table>
+
+<h2>Where it stands today</h2>
+<div class="two"><div><table><thead><tr><th style="width:8mm">#</th><th>Phase</th><th style="width:21mm">Status</th></tr></thead><tbody><tr><td>0</td><td>Foundations: repository, decisions, guardrails</td><td><span class="pill g">Done</span></td></tr><tr><td>1</td><td>AWS baseline in CDK</td><td><span class="pill g">Done</span></td></tr><tr><td>2</td><td>Cluster add-ons: ArgoCD, certificates, secrets, DNS</td><td><span class="pill g">Done</span></td></tr><tr><td>3</td><td>Observability: metrics, logs, traces</td><td><span class="pill g">Done</span></td></tr><tr><td>4</td><td>Crossplane and the bucket API</td><td><span class="pill g">Done</span></td></tr><tr><td>5</td><td>Backstage portal</td><td><span class="pill g">Done</span></td></tr></tbody></table></div><div><table><thead><tr><th style="width:8mm">#</th><th>Phase</th><th style="width:21mm">Status</th></tr></thead><tbody><tr><td>6</td><td>Service template and first real service</td><td><span class="pill g">Done</span></td></tr><tr><td>7</td><td>Build and deploy pipeline</td><td><span class="pill g">Done</span></td></tr><tr><td>8</td><td>Security hardening</td><td><span class="pill g">Done</span></td></tr><tr><td>9</td><td>EKS, cost controls, recovery (4 Dec 2026)</td><td><span class="pill g">Done</span></td></tr><tr><td>10</td><td>Polish for showcase: demo, diagrams</td><td><span class="pill y">Not started</span></td></tr></tbody></table></div></div>
+<div class="note"><b>Two facts that shape everything</b>
+<ul>
+<li><b>It runs on a laptop by default.</b> The full platform lives on a local <code>kind</code> cluster and costs nothing. AWS is switched on for a few hours at a time and then removed.</li>
+<li><b>There is a hard spending limit of $40 in total.</b> $27.19 was spent up to November 2026. The one live EKS session on 3 December 2026 is estimated at under $1, with the real figure due from the bill after 7 December.</li>
+</ul></div>
+
+<!-- 2 -->
+<h1 id="c2"><span class="num">2</span>The mental model</h1>
+<p class="lead">Three layers, one rule, and one repeating pattern. If you hold these three ideas, every component in the later chapters has an obvious place.</p>
+
+<h2>Idea 1: three layers</h2>
+<div class="dia">
+  <div class="floor f3"><div class="t">Layer 3: what developers touch <small>folders: portal/, templates/, catalog/, .github/</small></div>
+    <div class="chips"><span class="chip">Backstage portal</span><span class="chip">Service template</span><span class="chip">GitHub Actions pipeline</span><span class="chip">Service catalogue</span></div></div>
+  <div class="floor git"><div class="t">Git: the single written record <small>everything above writes here; everything below reads from here</small></div>
+    <div class="chips"><span class="chip">This repository (platform)</span><span class="chip">One repository per service</span></div></div>
+  <div class="floor f2"><div class="t">Layer 2: controllers inside the cluster <small>folder: platform/</small></div>
+    <div class="chips"><span class="chip">ArgoCD</span><span class="chip">Crossplane</span><span class="chip">Envoy Gateway</span><span class="chip">cert-manager</span><span class="chip">external-dns</span><span class="chip">Vault</span><span class="chip">External Secrets</span><span class="chip">Kyverno</span><span class="chip">Prometheus</span><span class="chip">Grafana</span><span class="chip">Loki</span><span class="chip">Tempo</span><span class="chip">MinIO</span></div></div>
+  <div class="floor f1" style="margin-bottom:0"><div class="t">Layer 1: what the cluster stands on <small>folder: infra/ on AWS, or just Docker on a laptop</small></div>
+    <div class="chips"><span class="chip">Network (VPC)</span><span class="chip">EKS cluster</span><span class="chip">DNS zone</span><span class="chip">Encryption keys</span><span class="chip">Image registry</span><span class="chip">Permissions (IAM)</span><span class="chip">Budget alarms</span></div></div>
+  <div class="cap">Figure 1. The three layers, with Git between the people and the machines.</div>
+</div>
+
+<h2>Idea 2: the one rule</h2>
+<div class="ok"><b>Nothing is changed by hand. A change is a commit.</b>The portal and the pipeline never reach into the cluster. They write to Git. ArgoCD reads Git and changes the cluster. This is called GitOps.</div>
+<p>Why this rule: Git gives you a history of every change, a review step before it happens, and a way to undo it. If the cluster is lost, rebuilding it means pointing ArgoCD at the same repository. The price is that a change is not instant: ArgoCD checks Git about every three minutes.</p>
+<p>The few things that are deliberately <i>not</i> in Git are listed in chapter 7 (secrets) and chapter 9 (values that only exist for one AWS session).</p>
+
+<h2>Idea 3: every controller runs the same loop</h2>
+<p>A <b>controller</b> is a program that runs for ever inside the cluster and does three things again and again:</p>
+<div class="dia">
+  <div class="flow">
+    <div class="b"><b>1. Read</b>what is wanted (a YAML object)</div><div class="a">&rarr;</div>
+    <div class="b"><b>2. Look</b>at what actually exists</div><div class="a">&rarr;</div>
+    <div class="b"><b>3. Fix</b>the difference</div><div class="a">&rarr;</div>
+    <div class="b"><b>Repeat</b>for ever</div>
+  </div>
+  <div class="cap">Figure 2. The reconciliation loop. A thermostat works the same way: you set a temperature, not "turn the heating on".</div>
+</div>
+<table>
+<thead><tr><th style="width:34mm">Controller</th><th>Reads what is wanted from</th><th>Fixes</th></tr></thead>
+<tbody>
+<tr><td>Kubernetes itself</td><td>A Deployment saying "2 copies"</td><td>Starts or stops containers</td></tr>
+<tr><td>ArgoCD</td><td>A Git repository</td><td>The objects in the cluster</td></tr>
+<tr><td>Crossplane</td><td>An <code>ObjectBucket</code> request</td><td>The real bucket and its access</td></tr>
+<tr><td>cert-manager</td><td>A <code>Certificate</code> request</td><td>The HTTPS certificate</td></tr>
+<tr><td>external-dns</td><td>Routes that name a hostname</td><td>DNS records</td></tr>
+<tr><td>External Secrets</td><td>An <code>ExternalSecret</code> naming a Vault path</td><td>A Kubernetes Secret</td></tr>
+</tbody>
+</table>
+<p>Because a loop keeps checking, the system repairs itself. If someone edits a running service by hand, ArgoCD puts it back within minutes. That is intended.</p>
+
+<h2>Two environments, one design</h2>
+<p>The same request is answered by a different implementation in each place. A service does not know which one it is on.</p>
+<table>
+<thead><tr><th style="width:40mm"></th><th>Laptop (<code>kind</code>)</th><th>AWS (EKS)</th></tr></thead>
+<tbody>
+<tr><td>Purpose</td><td>Daily development, full platform</td><td>Proof that the design works on real cloud</td></tr>
+<tr><td>Cost</td><td>$0</td><td>About $0.47 an hour, removed after each session</td></tr>
+<tr><td>What runs</td><td>All 28 applications</td><td>10 applications: one service over HTTPS with a real bucket</td></tr>
+<tr><td>Buckets</td><td>MinIO, inside the cluster</td><td>Amazon S3</td></tr>
+<tr><td>Certificates</td><td>Self-signed</td><td>Let's Encrypt</td></tr>
+<tr><td>DNS</td><td>A pretend provider (logs only)</td><td>Route 53</td></tr>
+<tr><td>Not present</td><td>AWS load balancer controller</td><td>Backstage, Vault, monitoring, Kyverno, MinIO</td></tr>
+</tbody>
+</table>
+
+<!-- 3 -->
+<h1 id="c3"><span class="num">3</span>One service, start to finish</h1>
+<p class="lead">Follow a single service from the form to live traffic. Every component in the platform appears once, doing its one job.</p>
+
+<ol class="steps">
+<li><b>A developer fills in the form in Backstage.</b> Five fields: service name, owner, description, first image version, and where to create the repository. <span class="small">Component: Backstage Scaffolder.</span></li>
+<li><b>The template creates a new repository.</b> It contains a working Node.js service, a Dockerfile, the Kubernetes files, a pipeline file and a catalogue entry. <span class="small">Component: the template in <code>templates/nodejs-fastify-svc/</code>.</span></li>
+<li><b>The template opens a pull request on the platform repository.</b> It adds one file, <code>platform/argocd/apps/&lt;name&gt;.yaml</code>, which tells ArgoCD about the new service. <b>A person merges this pull request. That merge is the approval to deploy.</b></li>
+<li><b>The pipeline builds the service.</b> On each push it runs tests, builds the image for two processor types, scans it for known vulnerabilities, pushes it to the registry, signs it, and commits the new image tag into the service's own <code>kubernetes/kustomization.yaml</code>. <span class="small">Component: <code>.github/workflows/reusable-service-ci.yml</code>.</span></li>
+<li><b>ArgoCD notices and deploys.</b> It sees the new application file (step 3) and the new image tag (step 4) and applies the service's Kubernetes files to a namespace named after the service.</li>
+<li><b>Kyverno checks each pod.</b> A pod that uses the <code>:latest</code> tag or asks for access to the host is refused.</li>
+<li><b>Crossplane creates the bucket.</b> The service's files include an <code>ObjectBucket</code> request. Crossplane creates the bucket and its credentials and writes them into a Secret that the pod reads. The pod waits until that Secret exists.</li>
+<li><b>The front door starts sending traffic.</b> The service's <code>HTTPRoute</code> attaches to the shared gateway. cert-manager has already issued the certificate; external-dns writes the DNS name. The service answers at <code>https://&lt;name&gt;.idp.seniormankelz.dev</code>.</li>
+<li><b>The service is visible.</b> Prometheus collects its numbers, Loki its logs and Tempo its request traces. Grafana shows all three and links between them. If ArgoCD reports the service unhealthy for 15 minutes, an alert email is sent.</li>
+</ol>
+
+<div class="dia">
+  <div class="flow">
+    <div class="b"><b>Backstage</b>form</div><div class="a">&rarr;</div>
+    <div class="b"><b>GitHub</b>new repo + pull request</div><div class="a">&rarr;</div>
+    <div class="b"><b>Pipeline</b>test, build, scan, sign, commit tag</div><div class="a">&rarr;</div>
+    <div class="b"><b>ArgoCD</b>reads Git, applies</div><div class="a">&rarr;</div>
+    <div class="b"><b>Cluster</b>pods, bucket, route, certificate, DNS</div>
+  </div>
+  <div class="cap">Figure 3. The path of a change. Nothing skips Git.</div>
+</div>
+
+<div class="nb"><h2>The same path as a request from a user</h2>
+<p>Once the service is live, a request from a browser travels like this:</p>
+<div class="dia">
+  <div class="flow">
+    <div class="b"><b>DNS name</b>written by external-dns</div><div class="a">&rarr;</div>
+    <div class="b"><b>Load balancer</b>AWS only; on a laptop, ports 80 and 443 of the machine</div><div class="a">&rarr;</div>
+    <div class="b"><b>Envoy proxy</b>ends HTTPS using the certificate</div><div class="a">&rarr;</div>
+    <div class="b"><b>HTTPRoute</b>picks the service by hostname</div><div class="a">&rarr;</div>
+    <div class="b"><b>Service and pod</b>port 3000</div>
+  </div>
+  <div class="cap">Figure 4. The path of a request.</div>
+</div></div>
+
+<h2>The real example: platform-hello</h2>
+<p><code>platform-hello</code> is the first service made from the template and the platform's end-to-end proof. Its repository is <code>github.com/kelechi-nwankpa/platform-hello</code>. It offers <code>/healthz</code>, <code>/readyz</code>, <code>/metrics</code> and <code>/hello</code>; <code>/hello</code> writes an object to its bucket and reads it back, which proves the whole chain works. It runs on the laptop cluster, and it was the service used in the live EKS session.</p>
+<pre><span class="c"># Is it healthy? (laptop cluster)</span>
+kubectl -n argocd get application platform-hello        <span class="c"># expect Synced, Healthy</span>
+kubectl -n platform-hello get pods                      <span class="c"># expect 2 pods Running</span>
+curl -k --resolve platform-hello.idp.seniormankelz.dev:443:127.0.0.1 \
+  https://platform-hello.idp.seniormankelz.dev/hello    <span class="c"># expect HTTP 200</span></pre>
+
+<!-- 4 -->
+<h1 id="c4"><span class="num">4</span>Map of the repository</h1>
+<p class="lead">Where each layer lives, and which file to open first.</p>
+<table>
+<thead><tr><th style="width:38mm">Path</th><th>What is in it</th><th style="width:52mm">Open first</th></tr></thead>
+<tbody>
+<tr><td><code>infra/</code></td><td>AWS CDK code in TypeScript: eight stacks, their tests, and the teardown timer's Lambda.</td><td><code>infra/bin/idp.ts</code></td></tr>
+<tr><td><code>platform/argocd/</code></td><td>The list of applications ArgoCD installs. <code>apps/</code> is for the laptop, <code>apps-eks/</code> for AWS. <code>root-app.yaml</code> and <code>root-app-eks.yaml</code> are the single starting points.</td><td><code>platform/argocd/root-app.yaml</code></td></tr>
+<tr><td><code>platform/&lt;component&gt;/</code></td><td>Extra manifests for a component: gateway, crossplane, kyverno, monitoring, minio, network-policies, vault and so on. Folders ending <code>-eks</code> hold the AWS versions.</td><td><code>platform/crossplane/xrd-objectbucket.yaml</code></td></tr>
+<tr><td><code>platform/eks/</code></td><td>What the EKS bootstrap script applies before ArgoCD takes over.</td><td><code>scripts/eks-bootstrap.sh</code></td></tr>
+<tr><td><code>portal/</code></td><td>The Backstage application and its Dockerfile.</td><td><code>portal/packages/backend/src/index.ts</code></td></tr>
+<tr><td><code>templates/</code></td><td>The service template: the form, the steps, and the two skeletons it renders.</td><td><code>templates/nodejs-fastify-svc/template.yaml</code></td></tr>
+<tr><td><code>catalog/</code></td><td>The catalogue entries Backstage shows: people, systems, components, APIs.</td><td><code>catalog/owners.yaml</code></td></tr>
+<tr><td><code>.github/workflows/</code></td><td>Three pipelines: checks for this repository, the portal image build, and the reusable pipeline every service calls.</td><td><code>reusable-service-ci.yml</code></td></tr>
+<tr><td><code>scripts/</code></td><td>Shell scripts behind the make targets: preflight, bootstrap, teardown, audit, and offline tests.</td><td><code>scripts/aws-down.sh</code></td></tr>
+<tr><td><code>docs/adr/</code></td><td>41 decision records. Each explains one choice, the options rejected, and why.</td><td><code>docs/adr/README.md</code></td></tr>
+<tr><td><code>docs/phases/</code></td><td>The build log, one file per phase, including every bug met and how it was fixed.</td><td><code>docs/phases/README.md</code></td></tr>
+<tr><td><code>docs/runbooks/</code></td><td>Step-by-step procedures for known failures and for an AWS session.</td><td><code>docs/runbooks/kind-recovery.md</code></td></tr>
+<tr><td><code>docs/COST.md</code></td><td>Planned and actual AWS spending.</td><td></td></tr>
+<tr><td><code>Makefile</code></td><td>Every command you are meant to run. Type <code>make</code> to list them.</td><td></td></tr>
+<tr><td><code>CLAUDE.md</code></td><td>Working rules for an AI assistant on this project. Also a good summary of the project's principles.</td><td></td></tr>
+</tbody>
+</table>
+
+<h2>Where to look for an answer</h2>
+<table>
+<tbody>
+<tr><td style="width:60mm">Why was this tool or design chosen?</td><td><code>docs/adr/</code> (index in chapter 15)</td></tr>
+<tr><td>How was this built, and what went wrong?</td><td><code>docs/phases/</code></td></tr>
+<tr><td>How do I fix it when it breaks?</td><td><code>docs/runbooks/</code> (digest in chapter 11)</td></tr>
+<tr><td>What does it cost?</td><td><code>docs/COST.md</code> (chapter 12)</td></tr>
+<tr><td>How do I run something?</td><td><code>make</code> first</td></tr>
+</tbody>
+</table>
+
+<h2>How the files reach the cluster: app-of-apps</h2>
+<p>You apply exactly one file by hand, <code>platform/argocd/root-app.yaml</code>. That "root" application tells ArgoCD to watch the folder <code>platform/argocd/apps/</code>. Each file in that folder describes one more application: either a Helm chart at a pinned version, or a folder of plain manifests in this repository. ArgoCD installs them all and keeps them in step with Git. To add a component, add a file to that folder and commit.</p>
+<div class="dia">
+  <div class="flow">
+    <div class="b"><b>You</b>apply root-app.yaml once</div><div class="a">&rarr;</div>
+    <div class="b"><b>Root application</b>watches platform/argocd/apps/</div><div class="a">&rarr;</div>
+    <div class="b"><b>28 child applications</b>one file each</div><div class="a">&rarr;</div>
+    <div class="b"><b>Helm charts and manifest folders</b>the actual components</div>
+  </div>
+  <div class="cap">Figure 5. The app-of-apps pattern (decision record 0015).</div>
+</div>
+
+<!-- 5 -->
+<h1 id="c5"><span class="num">5</span>The in-cluster platform</h1>
+<p class="lead">Every controller that runs inside the cluster, one card each. All of them are installed by ArgoCD from a file in <code>platform/argocd/apps/</code>, at a pinned version.</p>
+
+<div class="note"><b>How to read a card</b><b style="display:inline">Job</b> is what it does here. <b style="display:inline">Installed by</b> names the file and version. <b style="display:inline">Talks to</b> is what it reads and writes. <b style="display:inline">Why</b> is the decision and its record number. <b style="display:inline">Watch for</b> is what an owner must know.</div>
+
+<h2>5.1 Delivery</h2>
+
+<div class="card"><div class="hd">ArgoCD <span>namespace argocd · version v3.4.5</span></div><table>
+<tr><td>Job</td><td>Reads Git and makes the cluster match it. It installs and updates every other component and every service.</td></tr>
+<tr><td>Installed by</td><td>Not by itself. <code>make argocd-install</code> applies the official install file at v3.4.5. Its settings are then managed from <code>platform/argocd/config/</code> by the application <code>argocd-config</code>.</td></tr>
+<tr><td>Talks to</td><td>Reads this repository, each service's repository, and Helm chart repositories. Writes to the Kubernetes API. Prometheus collects its numbers through five hand-written monitors in <code>platform/monitoring/argocd-servicemonitors.yaml</code>.</td></tr>
+<tr><td>Why</td><td>Installed from the plain official file rather than a Helm chart so that every object is visible while learning (0014). One root application installs the rest, and the root itself stays outside the loop so one command always recovers it (0015).</td></tr>
+<tr><td>Watch for</td><td><ul>
+<li>All applications sync automatically, delete what was removed from Git (<code>prune</code>), and undo manual changes (<code>selfHeal</code>).</li>
+<li><b>Never hard-refresh every application at once.</b> It once made a chart generate a new database password that no longer matched the database. Refresh one application at a time.</li>
+<li>The command-line login expires after about 24 hours. You can refresh an application without logging in: <code>kubectl -n argocd annotate application &lt;name&gt; argocd.argoproj.io/refresh=hard --overwrite</code>.</li>
+<li>After changing a child application's own file, refresh the root first, then the child.</li>
+<li>Applications follow <code>HEAD</code> of the main branch. There is no pinning to a release tag.</li>
+</ul></td></tr>
+</table></div>
+
+<div class="nb"><h2>5.2 Secrets</h2>
+<p>Secrets never go into Git. They are typed into Vault by a person, and a controller copies them into the cluster where pods can read them.</p>
+<div class="dia">
+  <div class="flow">
+    <div class="b"><b>A person</b>types the value into Vault once</div><div class="a">&rarr;</div>
+    <div class="b"><b>Vault</b>stores it encrypted</div><div class="a">&rarr;</div>
+    <div class="b"><b>External Secrets</b>reads the path named in an ExternalSecret (in Git)</div><div class="a">&rarr;</div>
+    <div class="b"><b>Kubernetes Secret</b>created in the right namespace</div><div class="a">&rarr;</div>
+    <div class="b"><b>Pod</b>reads it</div>
+  </div>
+  <div class="cap">Figure 6. Git holds the name of the secret and where it should go, never its value.</div>
+</div></div>
+
+<div class="card"><div class="hd">Vault <span>namespace vault · chart vault 0.34.0 · laptop only</span></div><table>
+<tr><td>Job</td><td>The store of record for every secret on the laptop cluster.</td></tr>
+<tr><td>Installed by</td><td><code>apps/vault.yaml</code>. A single instance with a 1 GB disk, no TLS inside the cluster. <code>apps/vault-config.yaml</code> adds one permission binding so Vault can check Kubernetes identities.</td></tr>
+<tr><td>Talks to</td><td>External Secrets logs in using its Kubernetes identity and may read anything under <code>secret/</code>.</td></tr>
+<tr><td>Why</td><td>A single instance that a person unlocks by hand, chosen on purpose for learning (0019). On AWS the planned store is AWS Secrets Manager (0020), which is not built yet.</td></tr>
+<tr><td>Watch for</td><td><ul>
+<li><b>Vault locks itself ("seals") every time its pod, Docker or the laptop restarts.</b> Until someone enters 3 of the 5 unlock keys, no secret can be refreshed. Secrets already copied keep working.</li>
+<li>Vault's own setup (login method, policy, role, and the secrets themselves) is <b>not in Git</b>. It is typed in by hand after a rebuild. The steps are in chapter 10.</li>
+<li>The unlock keys and the root token live only in the owner's password manager. Without them a backup is useless.</li>
+<li><code>make vault-backup</code> copies the encrypted data to <code>~/idp-backups/vault</code>. A full restore onto the real cluster has not been tested end to end.</li>
+</ul></td></tr>
+</table></div>
+
+<div class="card"><div class="hd">External Secrets Operator <span>namespace external-secrets · chart 2.8.0 · laptop only</span></div><table>
+<tr><td>Job</td><td>Copies secrets from Vault into Kubernetes Secrets and refreshes them every hour.</td></tr>
+<tr><td>Installed by</td><td><code>apps/external-secrets.yaml</code>. The link to Vault is one object, <code>ClusterSecretStore/vault-kv</code>, in <code>platform/external-secrets/</code>.</td></tr>
+<tr><td>Why</td><td>It works with many secret stores, so the same pattern moves to AWS Secrets Manager later (0018, 0020).</td></tr>
+<tr><td>Watch for</td><td><ul>
+<li>After Vault is unlocked, this operator can wait 5 to 10 minutes before trying again. Deleting its pod makes it retry at once.</li>
+<li>The store is named <code>vault-kv</code> but the path inside Vault is <code>secret/</code>. Use <code>vault kv put -mount=secret …</code>.</li>
+<li>Its objects use API version <code>external-secrets.io/v1</code>. Default fields must be written out in Git or ArgoCD shows a permanent difference.</li>
+</ul></td></tr>
+</table></div>
+
+<h2>5.3 Traffic, certificates and names</h2>
+
+<div class="card"><div class="hd">Envoy Gateway and the shared gateway <span>namespaces envoy-gateway-system and gateway · chart gateway-helm 1.9.4</span></div><table>
+<tr><td>Job</td><td>The front door. One shared gateway named <code>edge</code> accepts HTTPS for <code>*.idp.seniormankelz.dev</code> and sends each request to the right service.</td></tr>
+<tr><td>Installed by</td><td><code>apps/envoy-gateway.yaml</code> installs the controller. <code>apps/gateway.yaml</code> applies <code>platform/gateway/</code>: the gateway class, the gateway, its certificate, and a rule that redirects plain HTTP to HTTPS.</td></tr>
+<tr><td>Talks to</td><td>Reads <code>Gateway</code> and <code>HTTPRoute</code> objects. Each service ships its own <code>HTTPRoute</code> pointing at <code>gateway/edge</code>. Uses the certificate Secret <code>edge-wildcard-tls</code> made by cert-manager.</td></tr>
+<tr><td>Why</td><td>The Gateway API replaced Ingress (0033). It separates two roles cleanly: the platform owns the gateway, and each team owns only its route.</td></tr>
+<tr><td>Watch for</td><td><ul>
+<li><b>A namespace may publish a route only if it carries the label</b> <code>edge.idp.seniormankelz.dev/allow-routes: "true"</code>. That label is set in the platform repository, in the service's ArgoCD application file, so a team cannot approve its own exposure. Without it the route is refused with <code>NotAllowedByListeners</code>.</li>
+<li>On the laptop the proxy pod binds ports 80 and 443 of the machine, so its namespace needs relaxed pod security. A Kyverno policy narrows that again (see 5.6).</li>
+<li>Only <code>platform-hello</code> has a route today. Backstage, Grafana and ArgoCD are reached by port-forward, not through the gateway.</li>
+</ul></td></tr>
+</table></div>
+
+<div class="card"><div class="hd">cert-manager <span>namespace cert-manager · chart v1.21.0</span></div><table>
+<tr><td>Job</td><td>Issues and renews HTTPS certificates.</td></tr>
+<tr><td>Installed by</td><td><code>apps/cert-manager.yaml</code>, and <code>apps/cert-manager-issuers.yaml</code> for the issuer. On the laptop there is one issuer, <code>selfsigned</code>. The AWS issuers are in <code>platform/cert-manager-eks/</code>.</td></tr>
+<tr><td>Why</td><td>Self-signed on the laptop, Let's Encrypt on AWS (0017). On AWS it proves ownership by writing a DNS record, because <code>.dev</code> domains only work over HTTPS.</td></tr>
+<tr><td>Watch for</td><td>Browsers warn about the self-signed certificate on the laptop; that is expected. Three alerts cover certificates: expiring within 14 days, not ready, and metrics missing.</td></tr>
+</table></div>
+
+<div class="card"><div class="hd">external-dns <span>namespace external-dns · chart 1.21.1</span></div><table>
+<tr><td>Job</td><td>Turns the hostname on a route into a DNS record.</td></tr>
+<tr><td>Installed by</td><td><code>apps/external-dns.yaml</code> on the laptop, <code>apps-eks/external-dns.yaml</code> on AWS.</td></tr>
+<tr><td>Why</td><td>On the laptop it uses a pretend provider that only logs what it would do, so the wiring is tested at no cost. On AWS it writes to Route 53 (0021, 0040).</td></tr>
+<tr><td>Watch for</td><td>On the laptop nothing real is written, which is why the health check in chapter 3 uses <code>curl --resolve</code> to point the name at the local machine.</td></tr>
+</table></div>
+
+<h2>5.4 Storage and the bucket API</h2>
+
+<div class="card"><div class="hd">MinIO <span>namespace minio · plain manifests · laptop only</span></div><table>
+<tr><td>Job</td><td>A stand-in for Amazon S3 on the laptop. It stores Loki's logs, Tempo's traces, and every bucket a service asks for.</td></tr>
+<tr><td>Installed by</td><td><code>apps/minio-config.yaml</code> applies <code>platform/minio/</code>: a Deployment using the Chainguard MinIO image pinned by digest, a 10 GB disk, a Service on ports 9000 (S3) and 9001 (console), and a job that creates the buckets <code>loki-chunks</code> and <code>tempo-blocks</code>.</td></tr>
+<tr><td>Why</td><td>MinIO on the laptop, S3 on AWS, behind one request type (0029). The Helm chart was dropped in November 2026 because MinIO stopped publishing free images; the manifests are now owned here.</td></tr>
+<tr><td>Watch for</td><td><ul>
+<li>The address <code>minio.minio.svc.cluster.local:9000</code> is relied on by Loki, Tempo and Crossplane. Do not rename the Service.</li>
+<li>To upgrade, replace the image digest in <code>platform/minio/deployment.yaml</code>.</li>
+<li>Loki and Tempo still share MinIO's root password. Each service gets its own user.</li>
+</ul></td></tr>
+</table></div>
+
+<div class="card long"><div class="hd">Crossplane <span>namespace crossplane-system · chart crossplane 1.20.11</span></div><table>
+<tr><td>Job</td><td>Lets a developer ask for cloud resources with a short Kubernetes object. Today there is one request type, <code>ObjectBucket</code>.</td></tr>
+<tr><td>Installed by</td><td><code>apps/crossplane.yaml</code> installs the core. <code>apps/crossplane-providers.yaml</code> applies <code>platform/crossplane/</code>: the providers (the plug-ins that talk to MinIO and AWS), two helper functions, the request definition, and one recipe per backend.</td></tr>
+<tr><td>Talks to</td><td>On the laptop it talks to MinIO using a password copied from Vault. On AWS it talks to S3 and IAM using its own narrow roles (chapter 8).</td></tr>
+<tr><td>Why</td><td>Developers get a simple request, not cloud permissions (0003). One request type has two recipes because the AWS plug-in cannot talk to MinIO (0027).</td></tr>
+<tr><td>Watch for</td><td><ul>
+<li>The pieces install in a fixed order using "sync waves": family provider first, then providers and functions, then the definition, then the recipes. Out of order, everything shows as unhealthy.</li>
+<li>The MinIO provider (v0.4.5) prints secret keys in its logs at the normal log level. The setting <code>LOG_LEVEL=-1</code> in <code>runtimeconfig-provider-minio.yaml</code> stops that. <b>Do not remove it.</b></li>
+<li>Never turn on recursive syncing for this folder. The <code>tests/</code> subfolder must not be applied.</li>
+<li>Offline tests: <code>make composition-test</code>.</li>
+</ul></td></tr>
+</table></div>
+
+<h3>The bucket request in full</h3>
+<p>This is the whole interface a developer sees. It is defined in <code>platform/crossplane/xrd-objectbucket.yaml</code>.</p>
+<pre>apiVersion: platform.idp.io/v1alpha1
+kind: ObjectBucket
+metadata:
+  name: my-service
+spec:
+  parameters:
+    region: eu-west-1          <span class="c"># required: eu-west-1 or us-east-1</span>
+    publicRead: false          <span class="c"># optional, default false</span>
+    versioning: false          <span class="c"># optional, default false</span>
+  writeConnectionSecretToRef:
+    name: my-service-bucket-conn   <span class="c"># the Secret the pod will read</span></pre>
+<table>
+<thead><tr><th style="width:32mm"></th><th>On the laptop (MinIO)</th><th>On AWS (S3)</th></tr></thead>
+<tbody>
+<tr><td>What is created</td><td>A bucket, a policy, and a user</td><td>A bucket, a public-access block, encryption, optional versioning, an IAM policy, an IAM role, and the attachment</td></tr>
+<tr><td>What the Secret holds</td><td><code>BUCKET_NAME</code>, <code>AWS_ACCESS_KEY_ID</code>, <code>AWS_SECRET_ACCESS_KEY</code>, <code>AWS_ENDPOINT_URL</code>, <code>AWS_REGION</code></td><td><code>BUCKET_NAME</code>, <code>AWS_REGION</code>, <code>AWS_ROLE_ARN</code>. No stored key at all.</td></tr>
+<tr><td>How the pod gets in</td><td>With the access key in the Secret</td><td>The pod presents its Kubernetes identity and AWS swaps it for short-lived access to that one bucket (0034)</td></tr>
+<tr><td>Limits</td><td><code>publicRead</code> and <code>versioning</code> are ignored without warning</td><td>Every name starts with <code>idp-</code>; the role can only ever reach <code>idp-*</code> buckets</td></tr>
+</tbody>
+</table>
+
+<div class="nb"><h2>5.5 Observability</h2>
+<p>Three kinds of evidence, one screen. Grafana links them: from a log line you can jump to the trace of the same request, and back.</p>
+<div class="dia">
+  <div class="two">
+    <div>
+      <div class="flow"><div class="b"><b>Service /metrics</b></div><div class="a">&rarr;</div><div class="b"><b>Prometheus</b>numbers, 24 h</div></div>
+      <div style="height:2mm"></div>
+      <div class="flow"><div class="b"><b>Pod logs</b></div><div class="a">&rarr;</div><div class="b"><b>Alloy</b></div><div class="a">&rarr;</div><div class="b"><b>Loki</b>logs, 7 days</div></div>
+      <div style="height:2mm"></div>
+      <div class="flow"><div class="b"><b>Service traces</b></div><div class="a">&rarr;</div><div class="b"><b>OTel Collector</b></div><div class="a">&rarr;</div><div class="b"><b>Tempo</b>traces, 3 days</div></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:2mm;justify-content:center">
+      <div class="b" style="background:var(--accent-soft);border:0.7pt solid #a9c4e6;border-radius:4px;padding:3mm;text-align:center;font-size:8.8pt"><b style="color:var(--accent)">Grafana</b><br>dashboards over all three</div>
+      <div class="b" style="background:var(--warn-soft);border:0.7pt solid #ecd3a4;border-radius:4px;padding:3mm;text-align:center;font-size:8.8pt"><b style="color:var(--warn)">Alertmanager</b><br>emails critical alerts</div>
+    </div>
+  </div>
+  <div class="cap">Figure 7. How evidence flows. Loki and Tempo keep their data in MinIO.</div>
+</div></div>
+<table>
+<thead><tr><th style="width:34mm">Component</th><th style="width:44mm">Installed by · version</th><th>Job and notes</th></tr></thead>
+<tbody>
+<tr><td>Prometheus, Grafana, Alertmanager</td><td><code>apps/kube-prometheus-stack.yaml</code> · chart 88.1.5 · namespace <code>monitoring</code></td><td>One bundle (0024). Prometheus keeps 24 hours on a 2 GB disk and discovers every monitor and rule in every namespace. Grafana has Loki and Tempo set up as data sources and loads any dashboard labelled <code>grafana_dashboard=1</code>.</td></tr>
+<tr><td>Loki</td><td><code>apps/loki.yaml</code> · chart 6.16.0 · namespace <code>observability</code></td><td>Log store. Split into separate parts to match how it would run on AWS (0030). Keeps 7 days in the MinIO bucket <code>loki-chunks</code>.</td></tr>
+<tr><td>Tempo</td><td><code>apps/tempo.yaml</code> · chart tempo-distributed 1.24.0</td><td>Trace store. Keeps 3 days in <code>tempo-blocks</code>.</td></tr>
+<tr><td>Alloy</td><td><code>apps/alloy.yaml</code> · chart 0.7.0</td><td>Runs on every node and ships every pod's logs to Loki. Anything a pod prints ends up in Loki, including a secret printed by mistake.</td></tr>
+<tr><td>OpenTelemetry Collector</td><td><code>apps/otel-collector.yaml</code> · chart 0.111.0</td><td>Receives traces from services on ports 4317 and 4318 and forwards them to Tempo. Keeps every trace (no sampling).</td></tr>
+<tr><td>metrics-server</td><td><code>apps/metrics-server.yaml</code> · chart 3.13.1 · <code>kube-system</code></td><td>Powers <code>kubectl top</code>. Separate from Prometheus on purpose (0023).</td></tr>
+</tbody>
+</table>
+
+<h3>Alerts that exist</h3>
+<table>
+<thead><tr><th style="width:52mm">Alert</th><th>Fires when</th><th style="width:20mm">Level</th></tr></thead>
+<tbody>
+<tr><td><code>ArgoAppDegradedOrMissing</code></td><td>An application is Degraded or Missing for 15 minutes</td><td>Critical</td></tr>
+<tr><td><code>ArgoAppNotHealthyOrSynced</code></td><td>An application is otherwise unhealthy or out of sync for 30 minutes</td><td>Warning</td></tr>
+<tr><td><code>ArgoAppMetricsAbsent</code></td><td>ArgoCD's numbers disappear for 15 minutes</td><td>Critical</td></tr>
+<tr><td><code>NodeDiskUsageHigh</code> / <code>Critical</code></td><td>Disk above 80% for 15 minutes / above 90% for 5 minutes</td><td>Warning / Critical</td></tr>
+<tr><td><code>CertificateExpiringSoon</code></td><td>A certificate has under 14 days left</td><td>Critical</td></tr>
+<tr><td><code>CertificateNotReady</code>, <code>CertManagerMetricsAbsent</code></td><td>For 30 minutes</td><td>Critical</td></tr>
+<tr><td><code>BackstageNotUsingPostgres</code></td><td>Backstage is up but has no database connections for 15 minutes</td><td>Critical</td></tr>
+<tr><td><code>BackstagePostgresDown</code></td><td>The database is down or unseen for 15 minutes</td><td>Critical</td></tr>
+</tbody>
+</table>
+<p><b>Where alerts go.</b> Only critical alerts are emailed, through Gmail's mail server, using an address and password held in Vault at <code>monitoring/alertmanager-smtp</code>. Warnings appear in the Alertmanager screen only. Rules are tested offline with <code>make rules-test</code>.</p>
+<div class="warn"><b>Why the application-health alerts exist</b>Before them, Loki crashed in a loop and Tempo never started for about 37 days, and <code>platform-hello</code> was undeployed for weeks, and nobody noticed. Two applications that were always "out of sync" had made a real failure look normal. The lesson recorded: keep the board clean, then alert on it.</div>
+
+<h2>5.6 Rules</h2>
+
+<div class="card"><div class="hd">Kyverno <span>namespace kyverno · chart 3.5.1 · laptop only</span></div><table>
+<tr><td>Job</td><td>Checks every pod as it is created. "Enforce" refuses a pod that breaks the rule. "Audit" lets it run and records a report.</td></tr>
+<tr><td>Installed by</td><td><code>apps/kyverno.yaml</code>, and <code>apps/kyverno-policies.yaml</code> for the six rules in <code>platform/kyverno/policies/</code>.</td></tr>
+<tr><td>Why</td><td>Rules are plain YAML, simpler than the alternative (OPA). Each rule starts in Audit and is promoted to Enforce one at a time, once the existing violations are fixed.</td></tr>
+</table></div>
+<table>
+<thead><tr><th style="width:52mm">Rule</th><th>What it requires</th><th style="width:20mm">Mode</th></tr></thead>
+<tbody>
+<tr><td><code>disallow-latest</code></td><td>No image may use the <code>:latest</code> tag</td><td><span class="pill r">Enforce</span></td></tr>
+<tr><td><code>disallow-host-namespaces</code></td><td>No access to the host's network, processes or files</td><td><span class="pill r">Enforce</span></td></tr>
+<tr><td><code>restrict-gateway-namespace</code></td><td>In <code>gateway</code> only: normal pod security, except that host ports 80 and 443 are allowed</td><td><span class="pill r">Enforce</span></td></tr>
+<tr><td><code>require-non-root</code></td><td>Containers must not run as root</td><td><span class="pill y">Audit</span></td></tr>
+<tr><td><code>require-resources</code></td><td>CPU and memory requests and limits on every container</td><td><span class="pill y">Audit</span></td></tr>
+<tr><td><code>require-labels</code></td><td>The labels <code>app.kubernetes.io/name</code> and <code>part-of</code></td><td><span class="pill y">Audit</span></td></tr>
+</tbody>
+</table>
+<p class="small">The namespaces <code>kube-system</code>, <code>kyverno</code> and <code>local-path-storage</code> are excluded from the general rules because they belong to the Kubernetes distribution. Test with <code>make policy-test</code>; only the gateway rule has an offline test so far.</p>
+
+<div class="card"><div class="hd">NetworkPolicies and Pod Security Standards <span>built into Kubernetes · files in platform/network-policies/ and platform/namespaces/</span></div><table>
+<tr><td>Job</td><td>NetworkPolicies limit which pods can talk to which. Pod Security Standards are labels on a namespace that limit what its pods may do.</td></tr>
+<tr><td>State</td><td><ul>
+<li><b>backstage:</b> all traffic blocked by default, then nine specific allowances (DNS, its database, ArgoCD, the Kubernetes API, the internet on 80 and 443, incoming on 7007, and Prometheus to the database exporter). Pod security: <code>restricted</code>, the strictest level.</li>
+<li><b>argocd</b> and <b>observability:</b> everything allowed, written down explicitly. Pod security: <code>baseline</code>.</li>
+<li><b>Every other namespace:</b> no policy, so everything is allowed.</li>
+</ul></td></tr>
+<tr><td>Watch for</td><td>When you add a "block everything" rule, ship the allowances in the same change. Backstage once lost its database connection because the allowance came later. The Kubernetes API allowance uses an address that is specific to <code>kind</code>.</td></tr>
+</table></div>
+
+<!-- 6 -->
+<h1 id="c6"><span class="num">6</span>The developer-facing layer</h1>
+<p class="lead">The three things a developer actually meets: the portal, the template, and the pipeline.</p>
+
+<h2>6.1 Backstage, the portal</h2>
+<div class="card long"><div class="hd">Backstage <span>namespace backstage · chart backstage 2.8.2 · app version 1.55.0 · laptop only</span></div><table>
+<tr><td>Job</td><td>The catalogue of everything on the platform, a live view of each service's pods and ArgoCD state, and the "Create" form.</td></tr>
+<tr><td>Source</td><td><code>portal/</code>. No custom plugins; it is the standard application with plugins switched on in <code>portal/packages/app/src/App.tsx</code> (screen side) and <code>portal/packages/backend/src/index.ts</code> (server side).</td></tr>
+<tr><td>Image</td><td>Built by <code>.github/workflows/portal-ci.yml</code> and pushed to <code>ghcr.io/kelechi-nwankpa/internal-developer-platform:sha-&lt;7 characters&gt;</code>. Base image: Chainguard <code>wolfi-base</code> with Node 24, not running as root.</td></tr>
+<tr><td>Deployed by</td><td><code>platform/argocd/apps/backstage.yaml</code>. One copy, with a PostgreSQL database on a 2 GB disk. Almost all of Backstage's settings live in this file's chart values.</td></tr>
+<tr><td>Sign-in</td><td>GitHub sign-in only. Your GitHub username must match a <code>User</code> entry in <code>catalog/owners.yaml</code>. There is one user today.</td></tr>
+<tr><td>Plugins on</td><td>Catalogue, Scaffolder (the form), Kubernetes, ArgoCD, Crossplane resources, API docs, search, notifications. TechDocs is only a stub.</td></tr>
+<tr><td>Cluster access</td><td>Read-only. It can view most objects in every namespace but cannot read Secrets and cannot change anything. Towards ArgoCD it uses a separate account that can only list and view applications.</td></tr>
+<tr><td>Reach it</td><td><code>kubectl -n backstage port-forward svc/backstage 7007:7007</code>, then <code>http://localhost:7007</code>.</td></tr>
+<tr><td>Watch for</td><td><ul>
+<li><b>The deployed image tag is changed by hand</b> in <code>backstage.yaml</code> (currently <code>sha-ae5593c</code>). The pipeline builds the image but does not update that file.</li>
+<li>The GitHub sign-in callback is registered for <code>http://localhost:7007</code>. A public address needs it registered again.</li>
+<li>Two GitHub identities are involved: an OAuth App for people signing in, and a GitHub App that the Scaffolder uses to create repositories and pull requests.</li>
+<li>Every URL Backstage fetches must be allowed in <code>backend.reading.allow</code>, or the fetch is refused.</li>
+<li>If the database disk is recreated, run <code>GRANT pg_monitor TO backstage</code> again by hand. It is not in Git.</li>
+<li>Rotating the database password: change it in PostgreSQL first, then in Vault, then restart Backstage.</li>
+</ul></td></tr>
+</table></div>
+
+<h2>6.2 The service template</h2>
+<p>The template is in <code>templates/nodejs-fastify-svc/</code>. <code>template.yaml</code> defines the form and the steps. <code>skeleton/</code> becomes the new service repository. <code>platform-skeleton/</code> becomes the pull request on this repository.</p>
+<table>
+<thead><tr><th style="width:8mm">#</th><th style="width:44mm">Step</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><code>fetch-service</code></td><td>Fills in the service skeleton with the form's values.</td></tr>
+<tr><td>2</td><td><code>fetch-platform</code></td><td>Fills in the ArgoCD application file for the service.</td></tr>
+<tr><td>3</td><td><code>publish-service</code></td><td>Creates a new public GitHub repository and pushes the service into it.</td></tr>
+<tr><td>4</td><td><code>open-platform-pr</code></td><td>Opens a pull request on this repository, on branch <code>scaffolder/&lt;name&gt;</code>, adding <code>platform/argocd/apps/&lt;name&gt;.yaml</code>.</td></tr>
+<tr><td>5</td><td><code>register-service</code></td><td>Adds the new service to the Backstage catalogue.</td></tr>
+</tbody>
+</table>
+<h3>What a new service repository contains</h3>
+<table>
+<tbody>
+<tr><td style="width:44mm">Application</td><td>Fastify 5 and TypeScript on Node 22. Endpoints <code>/healthz</code>, <code>/readyz</code>, <code>/metrics</code>, <code>/hello</code>. Seven tests.</td></tr>
+<tr><td>Container</td><td>A two-stage Dockerfile ending on a minimal "distroless" image that does not run as root.</td></tr>
+<tr><td><code>kubernetes/deployment.yaml</code></td><td>Two copies of the service.</td></tr>
+<tr><td><code>kubernetes/service.yaml</code></td><td>The Service and the service's Kubernetes identity.</td></tr>
+<tr><td><code>kubernetes/httproute.yaml</code></td><td>The route: <code>&lt;name&gt;.idp.seniormankelz.dev</code> on the shared gateway.</td></tr>
+<tr><td><code>kubernetes/objectbucket.yaml</code></td><td>The bucket request. The pod will not start until its Secret exists.</td></tr>
+<tr><td><code>kubernetes/externalsecret.yaml</code></td><td>Optional extra settings from Vault at <code>secret/&lt;owner&gt;/&lt;name&gt;</code>.</td></tr>
+<tr><td><code>kubernetes/servicemonitor.yaml</code></td><td>Tells Prometheus to collect the service's numbers.</td></tr>
+<tr><td><code>.github/workflows/ci.yml</code></td><td>A short file that calls the shared pipeline.</td></tr>
+<tr><td><code>catalog-info.yaml</code></td><td>The service's entry in the catalogue.</td></tr>
+<tr><td>Built-in visibility</td><td>Logs as JSON with a trace identifier, numbers on <code>/metrics</code>, traces sent to the collector.</td></tr>
+</tbody>
+</table>
+<div class="warn"><b>What a person still does after clicking Create</b>
+<ul>
+<li>Review and merge the pull request on the platform repository. This is the approval.</li>
+<li>In the new repository's settings, give Actions read and write permission, so the pipeline can commit the image tag.</li>
+<li>Make the new image package public in GitHub, or the cluster cannot pull it.</li>
+<li>Make sure the GitHub App is installed where the repository is being created, and that the owner exists as a group in the catalogue.</li>
+</ul>
+<p>A real "Create" has not been run since the gateway and bucket-access changes of Phase 9; only an offline render was checked. Run one early (chapter 14).</p></div>
+
+<h2>6.3 The pipeline</h2>
+<p>One shared pipeline, <code>.github/workflows/reusable-service-ci.yml</code>, is called by every service. Fixing it once fixes it for all of them (0032).</p>
+<div class="dia">
+  <div class="flow">
+    <div class="b"><b>1. Test</b>install, type-check, run tests</div><div class="a">&rarr;</div>
+    <div class="b"><b>2. Build</b>for amd64 and arm64 on native machines</div><div class="a">&rarr;</div>
+    <div class="b"><b>3. Scan</b>Trivy; fails on high or critical findings that have a fix</div><div class="a">&rarr;</div>
+    <div class="b"><b>4. Merge</b>one image for both processor types, tagged sha-xxxxxxx</div><div class="a">&rarr;</div>
+    <div class="b"><b>5. Sign</b>cosign, no stored key</div><div class="a">&rarr;</div>
+    <div class="b"><b>6. Record</b>commit the new tag to Git</div>
+  </div>
+  <div class="cap">Figure 8. The six jobs. Pull requests stop after the build; only pushes to main reach step 6.</div>
+</div>
+<ul>
+<li><b>No stored credentials.</b> The registry login and the commit use the token GitHub gives each run. Signing uses the run's own identity.</li>
+<li><b>Images go to GitHub's registry (GHCR)</b>, not to the AWS registry.</li>
+<li><b>Step 6 is how a build becomes a deployment.</b> It edits <code>kubernetes/kustomization.yaml</code> and commits <code>chore: deploy sha-xxxxxxx</code>. ArgoCD sees the commit and rolls out the new image.</li>
+<li><b>Third-party actions are pinned to exact commits</b>, and Dependabot proposes updates weekly.</li>
+</ul>
+<div class="warn"><b>Things to know about the pipeline</b>
+<ul>
+<li><b>Signatures are created but not checked.</b> Nothing in the cluster refuses an unsigned image yet.</li>
+<li>Services call the pipeline at <code>@main</code>. A breaking change reaches every service at once. Re-running an old job uses the old pipeline; push a new commit to pick up a fix.</li>
+<li>If two commits land close together, only the newest is deployed. If the newest fails its checks, neither is.</li>
+</ul></div>
+<p>Two more workflows serve this repository: <code>ci.yml</code> runs the pre-commit checks, including the secret scanner, on every pull request; <code>portal-ci.yml</code> builds the Backstage image.</p>
+
+<!-- 7 -->
+<h1 id="c7"><span class="num">7</span>The security model</h1>
+<p class="lead">The starting answer to every access question is "no", with named exceptions. This chapter gathers the controls in one place, with their real state.</p>
+
+<table>
+<thead><tr><th style="width:40mm">Area</th><th>Control</th><th style="width:26mm">State</th></tr></thead>
+<tbody>
+<tr><td>Secrets in Git</td><td>The gitleaks scanner runs before every commit and in the pipeline.</td><td><span class="pill g">On</span></td></tr>
+<tr><td>Secrets at rest</td><td>Held in Vault, copied by External Secrets. Git holds only names and paths.</td><td><span class="pill g">On</span></td></tr>
+<tr><td>Portal sign-in</td><td>GitHub sign-in; no guest access.</td><td><span class="pill g">On</span></td></tr>
+<tr><td>Portal's reach</td><td>Read-only in Kubernetes with no access to Secrets; read-only account in ArgoCD.</td><td><span class="pill g">On</span></td></tr>
+<tr><td>Pod rules</td><td>Six Kyverno rules.</td><td><span class="pill y">3 enforce, 3 audit</span></td></tr>
+<tr><td>Pod security levels</td><td>Labels on backstage, argocd, observability, gateway and envoy-gateway namespaces.</td><td><span class="pill y">Partial</span></td></tr>
+<tr><td>Network</td><td>Block-by-default in backstage only.</td><td><span class="pill y">Partial</span></td></tr>
+<tr><td>Who may publish at the edge</td><td>A namespace label that only the platform repository sets.</td><td><span class="pill g">On</span></td></tr>
+<tr><td>Image scanning</td><td>Trivy in the pipeline blocks high and critical findings.</td><td><span class="pill g">On</span></td></tr>
+<tr><td>Image signing</td><td>Signed in the pipeline.</td><td><span class="pill y">Signed, not verified</span></td></tr>
+<tr><td>Pipeline dependencies</td><td>Actions pinned to commits; Dependabot weekly.</td><td><span class="pill g">On</span></td></tr>
+<tr><td>AWS permissions</td><td>One narrow role per controller, limited by resource, name and tag (chapter 8).</td><td><span class="pill g">On</span></td></tr>
+<tr><td>AWS access from pods</td><td>Short-lived, through the pod's identity; no stored keys.</td><td><span class="pill g">On</span></td></tr>
+<tr><td>Infrastructure checks</td><td>cdk-nag checks every stack and blocks a deploy on findings.</td><td><span class="pill g">On</span></td></tr>
+</tbody>
+</table>
+
+<h2>The complete secrets map</h2>
+<p>Everything below must be typed into Vault again after a full rebuild. Paths are under the <code>secret/</code> mount. No values appear in this handbook or in Git.</p>
+<table>
+<thead><tr><th style="width:46mm">Vault path</th><th style="width:48mm">Fields</th><th>Becomes this Secret (namespace)</th><th style="width:36mm">Used by</th></tr></thead>
+<tbody>
+<tr><td><code>backstage/github-app</code></td><td>appId, installationId, clientId, privateKey</td><td><code>backstage-github-app</code> (backstage)</td><td>The Scaffolder</td></tr>
+<tr><td><code>backstage/github-oauth</code></td><td>clientId, clientSecret</td><td><code>backstage-github-oauth</code> (backstage)</td><td>Sign-in</td></tr>
+<tr><td><code>backstage/argocd</code></td><td>token (plus unused username, password)</td><td><code>backstage-argocd</code> (backstage)</td><td>The ArgoCD view in the portal</td></tr>
+<tr><td><code>backstage/postgres</code></td><td>user-password, admin-password</td><td><code>backstage-postgresql-auth</code> (backstage)</td><td>Backstage's database</td></tr>
+<tr><td><code>minio/root</code></td><td>rootUser, rootPassword</td><td><code>minio-root-credentials</code> (minio), <code>observability-storage-credentials</code> (observability), <code>minio-crossplane-creds</code> (crossplane-system)</td><td>MinIO, Loki, Tempo, Crossplane</td></tr>
+<tr><td><code>monitoring/alertmanager-smtp</code></td><td>username, password, to</td><td><code>alertmanager-email-config</code> (monitoring)</td><td>Alert emails</td></tr>
+<tr><td><code>&lt;owner&gt;/&lt;name&gt;</code></td><td>Whatever the service needs</td><td><code>&lt;name&gt;-config</code> (the service's namespace)</td><td>Optional, per service</td></tr>
+</tbody>
+</table>
+<p><b>Kept outside Vault, in the owner's password manager:</b> the five Vault unlock keys, the Vault root token, the ArgoCD admin password, and the Grafana admin password.</p>
+<p><b>Created by the platform itself:</b> each service's bucket credentials, made by Crossplane and never seen by a person.</p>
+
+<!-- 8 -->
+<h1 id="c8"><span class="num">8</span>The AWS layer</h1>
+<p class="lead">Eight CDK stacks create everything the cluster stands on. Most exist only during a session; two stay permanently because they are free and protective.</p>
+
+<p>All of it is defined in <code>infra/</code>. <code>infra/bin/idp.ts</code> lists the stacks in order and is the best single file to read. Region: <code>eu-west-1</code> (Ireland). Every resource is tagged <code>Project=idp</code>.</p>
+
+<div class="dia">
+  <div class="floor f1"><div class="t">Permanent <small>free; never removed by a normal teardown</small></div>
+    <div class="chips"><span class="chip"><b>CostStack</b> budget alarms + teardown timer</span><span class="chip"><b>DnsDelegationStack</b> four fixed nameservers</span></div></div>
+  <div class="floor f2" style="margin-bottom:0"><div class="t">Per session <small>created by make aws-up, removed by make aws-down</small></div>
+    <div class="chips"><span class="chip"><b>VpcStack</b> network</span><span class="chip"><b>KmsStack</b> encryption keys</span><span class="chip"><b>IamStack</b> GitHub trust + permission ceiling</span><span class="chip"><b>DnsStack</b> the DNS zone</span><span class="chip"><b>ClusterStack</b> EKS + controller roles</span><span class="chip"><b>RegistryStack</b> image registry</span></div></div>
+  <div class="cap">Figure 9. The eight stacks by lifetime.</div>
+</div>
+
+<table>
+<thead><tr><th style="width:34mm">Stack</th><th>What it creates</th><th style="width:44mm">Why it is like this</th></tr></thead>
+<tbody>
+<tr><td><b>CostStack</b></td><td>Four monthly budget alarms at $5, $15, $30 and $50 that email the owner. Cost anomaly detection. The teardown timer (below).</td><td>Deployed first, so no other stack can exist without the guardrails.</td></tr>
+<tr><td><b>VpcStack</b></td><td>A network <code>10.0.0.0/16</code> across three zones, with public and private subnets, one NAT gateway for outbound traffic, and traffic logs kept one month.</td><td>One NAT gateway is cheaper for a short session than the nine private endpoints used in Phase 1 (0035).</td></tr>
+<tr><td><b>KmsStack</b></td><td>Three encryption keys: for cluster secrets, for logs, for the registry.</td><td>One key per kind of data (0008). The logs key is not used by anything yet.</td></tr>
+<tr><td><b>IamStack</b></td><td>Trust for GitHub Actions to log in to AWS without a stored key, the role <code>idp-github-deploy</code>, and the permission ceiling <code>workload-boundary-idp</code>.</td><td>No long-lived AWS keys anywhere (0009). The ceiling limits every role Crossplane makes (0041).</td></tr>
+<tr><td><b>DnsDelegationStack</b></td><td>A reserved set of four nameservers.</td><td>The registrar is set once and never again, even though the zone is deleted each session (0039).</td></tr>
+<tr><td><b>DnsStack</b></td><td>The public DNS zone <code>idp.seniormankelz.dev</code>, empty.</td><td>A subdomain delegated from the main domain at the registrar (0012).</td></tr>
+<tr><td><b>ClusterStack</b></td><td>The EKS cluster named <code>idp</code>, Kubernetes 1.36, with no servers of its own (Fargate only). Secrets encrypted. Five narrow roles for controllers (below).</td><td>Fargate bills per pod per second and needs no server upkeep (0010).</td></tr>
+<tr><td><b>RegistryStack</b></td><td>Two image repositories, <code>idp/platform</code> and <code>idp/apps</code>, with tags that cannot be overwritten.</td><td>(0011). Not used yet: services push to GitHub's registry.</td></tr>
+</tbody>
+</table>
+
+<h2>Why ClusterStack looks complicated, and why it is not</h2>
+<p>It does three things. Most of the file is the third thing repeated.</p>
+<ol>
+<li><b>Creates the cluster.</b></li>
+<li><b>Lists which namespaces may run pods.</b> A Fargate-only cluster has no servers, so a pod runs only if its namespace is on a list called a Fargate profile. Anything else waits for ever as "Pending". The list is in <code>infra/lib/cluster-stack.ts</code>, lines 45 to 52:
+<table style="margin-top:2mm">
+<thead><tr><th style="width:30mm">Profile</th><th>Namespaces</th></tr></thead>
+<tbody>
+<tr><td>System</td><td><code>kube-system</code></td></tr>
+<tr><td>Platform</td><td><code>argocd</code>, <code>cert-manager</code>, <code>crossplane-system</code>, <code>envoy-gateway-system</code>, <code>external-dns</code></td></tr>
+<tr><td>Workloads</td><td><code>gateway</code>, <code>platform-hello</code></td></tr>
+</tbody></table>
+There is no wildcard on purpose: any namespace would otherwise be able to start pods that cost money. <b>A new service on EKS needs its namespace added here and the stack deployed again.</b></li>
+<li><b>Hands out one narrow AWS role to each controller that must change something in AWS.</b></li>
+</ol>
+
+<h2>The five controller roles</h2>
+<p>Each role can be used by exactly one Kubernetes identity (a "service account") in one namespace. The mechanism is called IRSA: the pod shows its Kubernetes identity to AWS and receives short-lived access. No key is stored anywhere.</p>
+<table>
+<thead><tr><th style="width:36mm">Controller</th><th style="width:50mm">Service account</th><th>May do, and only this</th></tr></thead>
+<tbody>
+<tr><td>AWS Load Balancer Controller</td><td><code>kube-system/aws-load-balancer-controller</code></td><td>Create and manage network load balancers, and the firewall groups for them, inside the project's network. Every change must carry the cluster's tag (0036).</td></tr>
+<tr><td>cert-manager</td><td><code>cert-manager/cert-manager</code></td><td>Write only the TXT records named <code>_acme-challenge…</code> in the project's zone, which is how it proves domain ownership (0038).</td></tr>
+<tr><td>external-dns</td><td><code>external-dns/external-dns</code></td><td>Write address and TXT records for hostnames in the project's zone. Explicitly forbidden from the certificate records above (0040).</td></tr>
+<tr><td>Crossplane, S3 provider</td><td><code>crossplane-system/provider-aws-s3</code></td><td>Create, configure and delete buckets whose names start with <code>idp-</code>. Cannot read or write the objects inside.</td></tr>
+<tr><td>Crossplane, IAM provider</td><td><code>crossplane-system/provider-aws-iam</code></td><td>Create roles and policies whose names start with <code>idp-</code>, and only if the role carries the permission ceiling.</td></tr>
+</tbody>
+</table>
+<div class="note"><b>The permission ceiling, in plain words</b>Crossplane creates a role for each service so the service can reach its bucket. A program that can create roles could, in principle, create a powerful one. The ceiling (<code>workload-boundary-idp</code>) prevents that: every role Crossplane creates must carry it, and it allows nothing except reading and writing objects in <code>idp-*</code> buckets. Its own name deliberately does not start with <code>idp-</code>, so Crossplane cannot edit it.</div>
+<p>The role ARNs are different in every session, so they are not in Git. The bootstrap script reads them from the stack's outputs and writes them onto the service accounts (0037).</p>
+
+<h2>The teardown timer</h2>
+<p>A small scheduled function in CostStack that deletes a forgotten session. It needs no arming and has no off switch.</p>
+<ul>
+<li>Every 15 minutes it looks for the session stacks. If none exist, it does nothing.</li>
+<li>Four hours after the oldest session stack was created, it starts deleting: first ClusterStack, RegistryStack and IamStack, then VpcStack, KmsStack and DnsStack.</li>
+<li>It emails a warning 15 to 30 minutes before, when deletion starts, and when everything is gone.</li>
+<li><code>make aws-extend HOURS=n</code> moves the deadline. The hard limit is 12 hours after creation.</li>
+</ul>
+<div class="warn"><b>The timer is a safety net, not the teardown</b>It deletes stacks but does not clean up what controllers created inside them: the load balancer, buckets, DNS records and Crossplane's roles. Those can block a stack from deleting and leave about $0.04 an hour running. <code>make aws-down</code> does the complete job. The timer's own deletion path has never run against a live session.</div>
+
+<h2>What does not run on EKS</h2>
+<p>Backstage, Vault, External Secrets, the whole monitoring stack, Kyverno and MinIO stay on the laptop. Fargate offers no disks for them and cannot run one-per-node agents, and the AWS slice is deliberately the minimum that proves the design. The consequences on EKS: no dashboards or alerts, tracing switched off for <code>platform-hello</code>, and no pod rules from Kyverno.</p>
+
+<!-- 9 -->
+<h1 id="c9"><span class="num">9</span>Running a session on AWS</h1>
+<p class="lead">One session takes the platform from nothing to a live HTTPS service and back to nothing. The full procedure is <code>docs/runbooks/eks-session.md</code>; this is the short version.</p>
+
+<div class="bad"><b>Rules of a session</b>
+<ul>
+<li>The clock starts at <code>make aws-up</code>. It costs about $0.47 an hour including tax.</li>
+<li>If you are stuck for 20 minutes, tear down and investigate at $0.</li>
+<li>No fixes by hand on the cluster. Fix it in Git or tear down.</li>
+<li>Never remove the four NS records at the registrar, and never delete DnsDelegationStack.</li>
+<li>End every session with <code>make aws-down</code> and read its last line.</li>
+</ul></div>
+
+<ol class="steps">
+<li><b>Check everything at $0 first.</b>
+<pre>git status                                  <span class="c"># clean and pushed</span>
+make eks-apps-test bootstrap-test down-test audit-test timer-test
+(cd infra && npx jest)
+make aws-audit                              <span class="c"># nothing left from last time</span></pre>
+Also check that <code>platform/gateway-eks/certificate.yaml</code> names <code>letsencrypt-staging</code> and the timer's email is confirmed.</li>
+<li><b><code>make aws-up</code></b> (about 30 minutes). It first runs a preflight that refuses to deploy unless the Kubernetes version is still in standard support and the total spent plus this session's estimate fits under the $40 limit. Then it deploys all stacks. Check with <code>make aws-status</code>.</li>
+<li><b><code>make eks-bootstrap-plan</code>, then <code>make eks-bootstrap</code></b> (about 5 minutes). The script connects to the cluster, creates the service accounts with their role ARNs, installs ArgoCD, applies the EKS root application, and verifies each step. It must end with "Bootstrap complete and verified." It is safe to run again.</li>
+<li><b>ArgoCD installs the slice.</b> Nine applications from <code>platform/argocd/apps-eks/</code>: load balancer controller, cert-manager and its issuers, Crossplane and its providers, Envoy Gateway, external-dns, the gateway, and <code>platform-hello</code>. They retry until their dependencies exist; <code>platform-hello</code> waits about 5 minutes for the bucket definition.</li>
+<li><b>Verify.</b>
+<ul>
+<li>All 10 applications are Synced and Healthy.</li>
+<li>The gateway <code>edge</code> has a load balancer address.</li>
+<li>The certificate <code>edge-wildcard</code> is Ready.</li>
+<li><code>curl https://platform-hello.idp.seniormankelz.dev/hello</code> answers.</li>
+<li>The Secret <code>platform-hello-bucket-conn</code> holds exactly <code>AWS_REGION</code>, <code>AWS_ROLE_ARN</code> and <code>BUCKET_NAME</code>.</li>
+</ul></li>
+<li><b>Optional: switch to a real certificate.</b> One planned commit changes the issuer to <code>letsencrypt-prod</code>. Let's Encrypt limits failed attempts, which is why staging comes first.</li>
+<li style="break-before:page"><b><code>make aws-down-plan</code>, then <code>make aws-down</code></b> (about 30 minutes). It deletes the cluster, sweeps what the controllers left behind, deletes the other stacks, and runs the audit. It must end with "Teardown complete and verified."</li>
+<li><b>After.</b> Commit the certificate issuer back to staging. Delete <code>~/.kube/idp-eks.config</code>. Run <code>make aws-audit</code> again an hour later. Three days later, read the real cost and record it in <code>docs/COST.md</code>.</li>
+</ol>
+
+<h2>The one live session so far: 3 December 2026</h2>
+<table>
+<tbody>
+<tr><td style="width:44mm">Length</td><td>98 minutes, against 3 hours planned</td></tr>
+<tr><td>Result</td><td>Every step passed first time. No controller was refused a permission.</td></tr>
+<tr><td>Milestones</td><td>Stacks up at minute 29, first answer from <code>/hello</code> at minute 45, real certificate at minute 52, teardown from minute 66 to 98</td></tr>
+<tr><td>Cost</td><td>Estimated under $1. The real figure is not yet recorded.</td></tr>
+<tr><td>After teardown</td><td>The audit found nothing still billing.</td></tr>
+</tbody>
+</table>
+<p><b>Two problems were found and fixed afterwards.</b> Both fixes are tested offline only and have not yet been proven in a second live session.</p>
+<ul>
+<li>ClusterStack failed to delete once, because the permission ceiling was still attached to a role Crossplane had made. The ceiling was moved to IamStack (commit <code>f5956f3</code>).</li>
+<li>The cleanup sweep deleted <code>idp-github-deploy</code>, a role that belongs to a stack, because it matched the name and tag. The sweep now also requires the ceiling (commit <code>d4f7706</code>).</li>
+</ul>
+
+<!-- 10 -->
+<h1 id="c10"><span class="num">10</span>Running it on your laptop</h1>
+<p class="lead">This is the normal way to work. It costs nothing and runs the full platform.</p>
+
+<h2>What you need installed</h2>
+<p>Docker Desktop, <code>kind</code>, <code>kubectl</code>, Node.js 22 (see <code>.nvmrc</code>), <code>pre-commit</code>, and the <code>argocd</code> command-line tool. Run <code>make check</code> to compare your versions with the project's, and <code>make bootstrap</code> once to install the commit checks. Give Docker plenty of disk: the cluster's images filled a 32 GB allowance once.</p>
+
+<h2>Bringing up a fresh cluster</h2>
+<p>There is no single command for the whole sequence. Steps 5 to 7 are typed by hand because Vault's setup is deliberately not in Git.</p>
+<ol class="steps">
+<li><b>Create the cluster.</b> <code>make kind-up</code>. One node named <code>idp</code>; kubectl context <code>kind-idp</code>; ports 80 and 443 of your machine are mapped into it.</li>
+<li><b>Install ArgoCD.</b> <code>make argocd-install</code>.</li>
+<li><b>Set the ArgoCD admin password.</b> <code>make argocd-password</code> prints the first one. Log in, change it with <code>argocd account update-password</code>, store it in your password manager, then delete the first one: <code>kubectl -n argocd delete secret argocd-initial-admin-secret</code>.</li>
+<li><b>Start GitOps.</b> <code>make argocd-bootstrap-root</code>. This is the only manual apply. ArgoCD now installs the other 28 applications. Several will wait for secrets until Vault is ready.</li>
+<li><b>Initialise and unlock Vault.</b>
+<pre>kubectl -n vault exec -it vault-0 -- vault operator init     <span class="c"># prints 5 unlock keys + root token: save them now</span>
+kubectl -n vault exec -it vault-0 -- vault operator unseal   <span class="c"># run 3 times, a different key each time</span></pre></li>
+<li><b>Configure Vault.</b> Inside the pod, logged in with the root token:
+<pre>vault auth enable kubernetes
+vault write auth/kubernetes/config \
+  kubernetes_host=https://kubernetes.default.svc:443 \
+  kubernetes_ca_cert=@/var/run/secrets/kubernetes.io/serviceaccount/ca.crt \
+  token_reviewer_jwt="" disable_local_ca_jwt=false
+vault secrets enable -path=secret -version=2 kv
+<span class="c"># policy "eso-reader": read on secret/data/*</span>
+<span class="c"># role auth/kubernetes/role/eso-reader: bound to service account</span>
+<span class="c">#   external-secrets in namespace external-secrets, policy eso-reader, ttl 1h</span></pre>
+<span class="small">The exact policy and role commands are in <code>docs/runbooks/kind-recovery.md</code>, failure mode 4. <code>token_reviewer_jwt</code> must be empty, or logins fail after the Vault pod is replaced.</span></li>
+<li style="break-before:page"><b>Type in the secrets.</b> All six paths from the secrets map in chapter 7, for example:
+<pre>vault kv put -mount=secret minio/root rootUser=… rootPassword=…</pre>
+<span class="small">Use passwords that are safe in a URL for MinIO. Create the ArgoCD token for Backstage with <code>argocd account generate-token --account backstage</code>.</span></li>
+<li><b>Wait and check.</b> If the secret store stays "not ready", delete the External Secrets pod. Then <code>kubectl -n argocd get applications</code> should show everything Synced and Healthy.</li>
+</ol>
+<div class="note"><b>After a normal laptop restart</b>The cluster comes back by itself. You only need to unlock Vault again (step 5, the unseal part) and restart your port-forwards.</div>
+
+<h2>Reaching the screens</h2>
+<table>
+<thead><tr><th style="width:28mm">Screen</th><th>Command</th><th style="width:40mm">Address</th></tr></thead>
+<tbody>
+<tr><td>ArgoCD</td><td><code>kubectl -n argocd port-forward svc/argocd-server 8081:443</code></td><td>https://localhost:8081</td></tr>
+<tr><td>Backstage</td><td><code>kubectl -n backstage port-forward svc/backstage 7007:7007</code></td><td>http://localhost:7007</td></tr>
+<tr><td>Grafana</td><td><code>kubectl -n monitoring port-forward svc/kube-prometheus-stack-grafana 3000:80</code></td><td>http://localhost:3000</td></tr>
+<tr><td>Prometheus</td><td><code>kubectl -n monitoring port-forward svc/kube-prometheus-stack-prometheus 9090:9090</code></td><td>http://localhost:9090</td></tr>
+<tr><td>Alertmanager</td><td><code>kubectl -n monitoring port-forward svc/kube-prometheus-stack-alertmanager 9093:9093</code></td><td>http://localhost:9093</td></tr>
+<tr><td>Vault</td><td><code>kubectl -n vault port-forward svc/vault 8200:8200</code></td><td>http://localhost:8200</td></tr>
+<tr><td>MinIO console</td><td><code>kubectl -n minio port-forward svc/minio 9001:9001</code></td><td>http://localhost:9001</td></tr>
+</tbody>
+</table>
+<p class="small"><code>make argocd-portforward</code> uses local port 8080. On the current owner's Mac that port stalls for HTTPS, which is why 8081 is shown here.</p>
+
+<h2>Everyday commands</h2>
+<div class="two">
+<div>
+<table>
+<thead><tr><th colspan="2">Local cluster</th></tr></thead>
+<tbody>
+<tr><td><code>make kind-up</code></td><td>Create the cluster</td></tr>
+<tr><td><code>make kind-down</code></td><td>Delete it</td></tr>
+<tr><td><code>make kind-status</code></td><td>Nodes and pods</td></tr>
+<tr><td><code>make argocd-status</code></td><td>ArgoCD's own state</td></tr>
+<tr><td><code>make vault-backup</code></td><td>Copy Vault's data off the cluster</td></tr>
+<tr><td><code>make lint</code></td><td>Run every commit check</td></tr>
+</tbody>
+</table>
+</div>
+<div>
+<table>
+<thead><tr><th colspan="2">Tests that need no cluster and no AWS</th></tr></thead>
+<tbody>
+<tr><td><code>make rules-test</code></td><td>Alert rules</td></tr>
+<tr><td><code>make policy-test</code></td><td>Kyverno rules</td></tr>
+<tr><td><code>make composition-test</code></td><td>Bucket recipes</td></tr>
+<tr><td><code>make eks-apps-test</code></td><td>EKS apps against the CDK code</td></tr>
+<tr><td><code>make preflight-test</code> <code>bootstrap-test</code> <code>down-test</code> <code>audit-test</code> <code>timer-test</code></td><td>The AWS scripts' logic</td></tr>
+</tbody>
+</table>
+</div>
+</div>
+<table>
+<thead><tr><th colspan="2">AWS</th></tr></thead>
+<tbody>
+<tr><td style="width:44mm"><code>make aws-preflight</code></td><td>Check version support and budget room (costs $0.01)</td></tr>
+<tr><td><code>make aws-up</code> / <code>aws-down</code></td><td>Deploy everything / remove everything except the guardrails, then audit</td></tr>
+<tr><td><code>make aws-diff</code> / <code>aws-status</code></td><td>What would change / what exists</td></tr>
+<tr><td><code>make aws-audit</code></td><td>List what still exists; fails if anything bills. Read-only and free.</td></tr>
+<tr><td><code>make aws-extend HOURS=n</code></td><td>Move the automatic teardown</td></tr>
+<tr><td><code>make cost</code></td><td>This month's spend for the project</td></tr>
+<tr><td><code>make aws-nuke</code></td><td>Remove everything including the guardrails. Only when retiring the project.</td></tr>
+</tbody>
+</table>
+
+<h2>How to make a change</h2>
+<table>
+<thead><tr><th style="width:52mm">To…</th><th>Do this</th></tr></thead>
+<tbody>
+<tr><td>Upgrade a component</td><td>Change <code>targetRevision</code> in its file under <code>platform/argocd/apps/</code>, commit, push. ArgoCD applies it.</td></tr>
+<tr><td>Add a component</td><td>Add a new application file to <code>platform/argocd/apps/</code>. Write a decision record if the choice is not obvious.</td></tr>
+<tr><td>Change a service</td><td>Commit to the service's repository. The pipeline and ArgoCD do the rest.</td></tr>
+<tr><td>Add a secret</td><td>Put the value in Vault; commit an <code>ExternalSecret</code> that names the path.</td></tr>
+<tr><td>Add an alert</td><td>Add the rule under <code>platform/monitoring/</code>, add a test, register the test in <code>scripts/rules-test.sh</code>.</td></tr>
+<tr><td>Change AWS infrastructure</td><td>Edit <code>infra/lib/</code>, run <code>npx jest</code> in <code>infra</code>, then <code>make aws-diff</code> during a session.</td></tr>
+</tbody>
+</table>
+<p><b>Commit style:</b> conventional commits (<code>feat:</code>, <code>fix:</code>, <code>docs:</code>…), present tense, one logical change each. Never force-push <code>main</code>.</p>
+
+<!-- 11 -->
+<h1 id="c11"><span class="num">11</span>When things break</h1>
+<p class="lead">Start from what you see. Almost every failure met so far traces back to one of four causes: Vault is locked, the disk is full, the laptop slept, or something was changed by hand.</p>
+
+<div class="ok"><b>First three checks, in this order</b>
+<ol style="margin-bottom:0">
+<li><b>Is Vault locked?</b> <code>kubectl -n vault get pods</code> shows <code>vault-0</code> as <code>0/1</code>. Unlock it.</li>
+<li><b>Is the disk full?</b> Look for "No space left on device" or the disk alerts.</li>
+<li><b>What does ArgoCD say?</b> <code>kubectl -n argocd get applications</code>. Read the one that is not Synced and Healthy.</li>
+</ol></div>
+
+<table>
+<thead><tr><th style="width:52mm">What you see</th><th style="width:46mm">Likely cause</th><th>What to do</th></tr></thead>
+<tbody>
+<tr><td>Secrets are stale; ExternalSecrets show errors; <code>vault-0</code> is 0/1</td><td>Vault locked after a restart</td><td>Run <code>vault operator unseal</code> three times. If the store stays not ready, delete the External Secrets pod. <span class="small">kind-recovery, mode 1</span></td></tr>
+<tr><td>"No space left on device"; ArgoCD syncs hang; disk alerts</td><td>The <code>kind</code> node never deletes old images</td><td><code>docker exec idp-control-plane crictl rmi --prune</code>, then <code>docker builder prune -f</code> and <code>docker image prune -f</code>. Never <code>docker system prune --volumes</code>. Then check Vault, Prometheus and Tempo. <span class="small">disk-full</span></td></tr>
+<tr><td>Backstage shows "fetch failed" after the laptop wakes</td><td>Pod networking flakes after sleep</td><td>Usually clears by itself. Test from inside a pod before suspecting a network rule or image.</td></tr>
+<tr><td>One application stuck or out of sync</td><td>Various</td><td>Refresh that one application; then sync with prune; last, delete it and let the root recreate it. <span class="small">kind-recovery, mode 3</span></td></tr>
+<tr><td>Backstage cannot reach its database after a refresh</td><td>A chart generated a new password</td><td>The password now comes from Vault, which prevents this. Never hard-refresh every application at once. <span class="small">kind-recovery, mode 5</span></td></tr>
+<tr><td>An application is always "out of sync" with no real change</td><td>Kubernetes filled in default fields that Git does not have</td><td>Write those defaults into Git. <span class="small">kind-recovery, mode 6</span></td></tr>
+<tr><td>Vault logins return 403, or its disk claim is stuck "Terminating"</td><td>Vault's login setup holds an old token, or the disk was claimed for deletion</td><td>Follow the runbook exactly; it pauses syncing first. <span class="small">kind-recovery, mode 7</span></td></tr>
+<tr><td>Vault's data is gone</td><td>Disk lost</td><td>Restore the latest backup, then unlock with the <i>old</i> keys. Or initialise again and re-enter every secret. <span class="small">kind-recovery, mode 8</span></td></tr>
+<tr><td><code>argocd</code> commands say the token expired</td><td>The login lasts about 24 hours</td><td>Log in again, or use <code>kubectl annotate</code> to refresh. <span class="small">kind-recovery, mode 2</span></td></tr>
+<tr><td>The whole cluster is gone</td><td>For example a major Docker Desktop upgrade</td><td>Rebuild with chapter 10. <span class="small">kind-recovery, mode 4</span></td></tr>
+<tr><td>Crossplane requests fail with certificate errors (x509)</td><td>Crossplane's internal certificates were regenerated</td><td>Delete the function and provider TLS secrets and restart Crossplane and its providers. The error shows only in the request's events.</td></tr>
+<tr><td>A route is refused: <code>NotAllowedByListeners</code></td><td>The namespace lacks the edge label</td><td>Add the label in the service's ArgoCD application file in the platform repository.</td></tr>
+<tr><td>On EKS, pods stay Pending for ever</td><td>The namespace is not in a Fargate profile</td><td>Add it in <code>cluster-stack.ts</code> and deploy again. There is no alert for this.</td></tr>
+<tr><td>After restoring a deleted GitHub repository, nothing builds</td><td>GitHub restores with Actions, Dependabot and secret scanning switched off</td><td>Switch each back on and re-check the GitHub App. <span class="small">github-repo-restore</span></td></tr>
+<tr><td>A stack is stuck in <code>DELETE_FAILED</code></td><td>Something a controller made is still inside it</td><td>Run <code>make aws-down</code>; it sweeps and retries.</td></tr>
+<tr><td>A budget alarm email arrives</td><td>Something is still running</td><td><code>make aws-audit</code>, then <code>make aws-down</code>. Find the cause before deploying again.</td></tr>
+</tbody>
+</table>
+
+<h2>The five runbooks</h2>
+<table>
+<thead><tr><th style="width:44mm">File in docs/runbooks/</th><th>Use it when</th></tr></thead>
+<tbody>
+<tr><td><code>kind-recovery.md</code></td><td>Anything is wrong with the laptop cluster. Eight numbered failure modes.</td></tr>
+<tr><td><code>disk-full.md</code></td><td>The disk alerts fire, or "No space left on device" appears. Includes the repairs to Prometheus and Tempo that follow.</td></tr>
+<tr><td><code>eks-session.md</code></td><td>Running an AWS session, step by step, with what to do when a check fails.</td></tr>
+<tr><td><code>dns-delegation.md</code></td><td>Setting up or checking the nameserver records at the registrar.</td></tr>
+<tr><td><code>github-repo-restore.md</code></td><td>Straight after restoring a deleted repository.</td></tr>
+</tbody>
+</table>
+
+<h2>Lessons the project paid for</h2>
+<ul>
+<li><b>Check the effect, not the setting.</b> A sync option that ArgoCD silently ignores had been copied into eight files.</li>
+<li><b>A feature nobody uses is untested.</b> The bucket path had never worked until the first real service used it.</li>
+<li><b>A manual fix hides the next failure.</b> A hand-applied patch kept Tempo's problem invisible for weeks.</li>
+<li><b>Read what a component logs before giving it credentials.</b> One provider printed secret keys.</li>
+<li><b>An upstream that stops publishing is a supply-chain failure.</b> MinIO's free images disappeared.</li>
+<li><b>Estimates must include tax and version surcharges.</b> Phase 1 cost nearly double its estimate.</li>
+</ul>
+
+<!-- 12 -->
+<h1 id="c12"><span class="num">12</span>Cost</h1>
+<p class="lead">The limit is $40 for the whole project. The record is <code>docs/COST.md</code>.</p>
+<table>
+<thead><tr><th>When</th><th>What</th><th style="width:24mm">Cost</th><th style="width:24mm">Running total</th></tr></thead>
+<tbody>
+<tr><td>July 2026</td><td>Phase 1: the EKS baseline ran 23.3 hours</td><td>$27.17</td><td>$27.17</td></tr>
+<tr><td>August to November 2026</td><td>Idle: guardrails and cost queries only</td><td>$0.01</td><td>$27.19</td></tr>
+<tr><td>3 December 2026</td><td>Phase 9: one live session of 98 minutes</td><td>Under $1 (estimate)</td><td>Not yet recorded</td></tr>
+</tbody>
+</table>
+<h2>Why Phase 1 cost so much</h2>
+<ul>
+<li><b>43%, $11.65:</b> the Kubernetes version was already in "extended support", which adds $0.50 an hour on top of the normal $0.10.</li>
+<li><b>26%, $7.00:</b> nine private network endpoints across three zones.</li>
+<li><b>17%, $4.53:</b> 20% tax, which the estimate had left out.</li>
+</ul>
+<h2>What now stops a repeat</h2>
+<table>
+<thead><tr><th style="width:48mm">Control</th><th>What it does</th><th style="width:30mm">When it acts</th></tr></thead>
+<tbody>
+<tr><td>Preflight (<code>make aws-preflight</code>)</td><td>Refuses to deploy if the Kubernetes version is out of standard support, or if total spend plus the session estimate exceeds the limit. If a check cannot run, it refuses.</td><td>Before spending</td></tr>
+<tr><td>Teardown timer</td><td>Deletes a forgotten session after 4 hours.</td><td>During</td></tr>
+<tr><td><code>make aws-down</code> and <code>make aws-audit</code></td><td>Remove everything, then prove nothing is still billing.</td><td>At the end</td></tr>
+<tr><td>Budget alarms</td><td>Email at $5, $15, $30 and $50 in a month.</td><td>After spending</td></tr>
+</tbody>
+</table>
+<div class="warn"><b>To raise the limit</b>Change <code>BUDGET_CAP_USD</code> in the <code>Makefile</code> and the limit in <code>docs/COST.md</code> in the same commit. This is the owner's decision alone.</div>
+<p><b>Dates to remember.</b> Kubernetes 1.36 leaves standard support on 2 August 2027; the preflight will refuse to deploy after that until the version in <code>cluster-stack.ts</code> is raised. Running this platform all the time would cost roughly $225 a month; that is described in <code>docs/COST.md</code> for context and is not what this project does.</p>
+
+<!-- 13 -->
+<h1 id="c13"><span class="num">13</span>What is unfinished or out of date</h1>
+<p class="lead">An honest list. None of this stops the platform working today, but an owner should know it before trusting a document or planning work.</p>
+
+<h2>Gaps worth closing, most important first</h2>
+<table>
+<thead><tr><th style="width:8mm">#</th><th style="width:52mm">Gap</th><th>Why it matters</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>The "Create" form has not been run for real since Phase 9</td><td>The main promise of the platform is untested against the current gateway and bucket design.</td></tr>
+<tr><td>2</td><td>Image signatures are not verified in the cluster</td><td>Signing without checking protects nothing. Kyverno's image verification is switched off.</td></tr>
+<tr><td>3</td><td>The two fixes from the live session are untested live</td><td>The teardown path changed after its only real run.</td></tr>
+<tr><td>4</td><td>Vault restore is untested end to end; no automatic unlock</td><td>Losing Vault means re-entering every secret by hand.</td></tr>
+<tr><td>5</td><td>Three Kyverno rules are still in Audit; five rules have no offline test</td><td>Rules that only report do not prevent anything.</td></tr>
+<tr><td>6</td><td>Only the backstage namespace blocks traffic by default</td><td>Every other namespace allows everything.</td></tr>
+<tr><td>7</td><td>The portal image tag is updated by hand; one built version is not deployed</td><td>Easy to forget; the portal drifts behind its code.</td></tr>
+<tr><td>8</td><td>The ArgoCD admin username and password still reach the Backstage pod</td><td>Kept "for rollback"; no longer needed. Remove them from the ExternalSecret and from Vault.</td></tr>
+<tr><td>9</td><td>Nothing watches the alerting itself</td><td>If Prometheus or Alertmanager stops, no one is told.</td></tr>
+<tr><td>10</td><td>Only one request type (bucket) and one template (Node.js)</td><td>Databases, and Go or Python templates, were planned and not built.</td></tr>
+<tr><td>11</td><td>Backstage has no public address, is not on EKS, and has no real documentation site</td><td>The portal is a laptop-only demonstration today.</td></tr>
+<tr><td>12</td><td>Base images float or age silently</td><td>The portal's base image is not pinned; pinned images have no update bot.</td></tr>
+<tr><td>13</td><td>Unused AWS pieces: the logs key, both image repositories, the GitHub deploy role</td><td>Created each session and never used. Either use them or remove them.</td></tr>
+<tr><td>14</td><td>Budget alarms count only tagged resources</td><td>The Phase 1 log says tags caught 27% of spend. There is no alarm on the account total.</td></tr>
+<tr><td>15</td><td><code>docs/architecture/</code> has no diagrams</td><td>The folder is a placeholder. Phase 10 was meant to add them.</td></tr>
+</tbody>
+</table>
+
+<h2>Documents that no longer match the files</h2>
+<p>Trust the manifests and code. These are worth correcting in your first weeks.</p>
+<table>
+<thead><tr><th style="width:56mm">File</th><th>What is out of date</th></tr></thead>
+<tbody>
+<tr><td><code>README.md</code></td><td>Says the project is in Phase 0, shows every phase as pending, has no quickstart, and names AWS Secrets Manager where Vault is used.</td></tr>
+<tr><td><code>platform/README.md</code></td><td>Describes Ingress, a load balancer controller on the laptop, and four request types. Only the bucket exists; the gateway replaced Ingress.</td></tr>
+<tr><td><code>docs/phases/phase-1-baseline.md</code></td><td>Describes the old design: Kubernetes 1.31, nine endpoints, no NAT gateway. History only.</td></tr>
+<tr><td><code>docs/COST.md</code></td><td>The alarm runbook mentions $10 and $25 alarms that do not exist; the December session is not recorded yet.</td></tr>
+<tr><td><code>CLAUDE.md</code></td><td>Lists alarms at $5, $15 and $30; the code also has $50.</td></tr>
+<tr><td><code>docs/runbooks/kind-recovery.md</code></td><td>The rebuild section lists only the first 7 applications and omits entering the MinIO and alert-email secrets.</td></tr>
+<tr><td><code>platform/minio/README.md</code></td><td>Shows a Vault command with the wrong mount, which returns 403. Other notes still describe MinIO as a chart and a StatefulSet.</td></tr>
+<tr><td><code>platform/argocd/apps/backstage.yaml</code></td><td>The header comment still says the image is <code>:latest</code> with guest sign-in.</td></tr>
+<tr><td>Template skeleton <code>README.md</code> and <code>catalog-info.yaml</code></td><td>Refer to files and catalogue entries that do not exist.</td></tr>
+<tr><td><code>catalog/README.md</code>, <code>templates/README.md</code></td><td>Name a different user; describe a layout that was not built.</td></tr>
+<tr><td>Two Kyverno policy headers</td><td><code>require-labels</code> says "promoted to Enforce" but is in Audit; the gateway policy points at the wrong test folder.</td></tr>
+</tbody>
+</table>
+
+<h2>Facts not confirmed from the files</h2>
+<ul>
+<li>Whether network rules are enforced on EKS Fargate. On the laptop, behaviour shows they are enforced.</li>
+<li>Whether the first pipeline run of a brand-new service fails because the skeleton has no <code>.trivyignore</code> file.</li>
+<li>Whether a reserved nameserver set carries any charge. A check of the bill is due with the December figure.</li>
+</ul>
+
+<!-- 14 -->
+<h1 id="c14"><span class="num">14</span>Taking ownership</h1>
+<p class="lead">What you must be handed, what to change so the platform is yours, and a plan for your first week.</p>
+
+<h2>What you must be handed</h2>
+<p>These are not in the repository and cannot be recovered from it. Ask for each one.</p>
+<table>
+<thead><tr><th style="width:8mm"></th><th style="width:58mm">Item</th><th>Why you need it</th></tr></thead>
+<tbody>
+<tr><td>☐</td><td>The five Vault unlock keys and the root token</td><td>Without them Vault cannot be unlocked and backups are useless.</td></tr>
+<tr><td>☐</td><td>ArgoCD and Grafana admin passwords</td><td>To log in to the screens.</td></tr>
+<tr><td>☐</td><td>Admin access to both GitHub repositories</td><td>The platform repository and <code>platform-hello</code>.</td></tr>
+<tr><td>☐</td><td>Ownership of the GitHub App and the OAuth App</td><td>The Scaffolder and portal sign-in depend on them.</td></tr>
+<tr><td>☐</td><td>The mail account and app password used for alert emails</td><td>Or replace them with your own in Vault.</td></tr>
+<tr><td>☐</td><td>AWS account access, or your own account</td><td>See the next section if you use your own.</td></tr>
+<tr><td>☐</td><td>Registrar access for <code>seniormankelz.dev</code>, or your own domain</td><td>The four NS records live there.</td></tr>
+<tr><td>☐</td><td>The latest Vault backup from <code>~/idp-backups/vault</code></td><td>Optional; saves re-entering secrets.</td></tr>
+</tbody>
+</table>
+
+<h2>Values that name the current owner</h2>
+<p>If you keep the same accounts, change nothing. If you move to your own GitHub account, AWS account or domain, these are the places to edit.</p>
+<table>
+<thead><tr><th style="width:42mm">Value</th><th>Where it is set</th></tr></thead>
+<tbody>
+<tr><td>Notification email</td><td><code>infra/bin/idp.ts</code>, line 46. The only place. Feeds budgets, anomaly alerts and the timer. After deploying, confirm the subscription emails.</td></tr>
+<tr><td>Alert email recipient</td><td>Vault, <code>monitoring/alertmanager-smtp</code>, field <code>to</code>.</td></tr>
+<tr><td>Domain <code>idp.seniormankelz.dev</code></td><td><code>infra/bin/idp.ts</code> line 91; <code>Makefile</code> line 33; <code>platform/gateway/gateway.yaml</code>; both gateway certificate files; <code>platform/cert-manager-eks/clusterissuers.yaml</code>; both <code>external-dns.yaml</code> application files; the template's <code>httproute.yaml</code>.</td></tr>
+<tr><td>Edge label <code>edge.idp.seniormankelz.dev/allow-routes</code></td><td><code>platform/gateway/gateway.yaml</code>; both <code>platform-hello.yaml</code> application files; the template's platform skeleton.</td></tr>
+<tr><td>GitHub owner <code>kelechi-nwankpa</code></td><td><code>infra/bin/idp.ts</code> lines 74 to 75; <code>root-app.yaml</code> and <code>root-app-eks.yaml</code>; every application file that points at this repository; <code>backstage.yaml</code> (image, catalogue locations); <code>template.yaml</code>; <code>.github/CODEOWNERS</code>.</td></tr>
+<tr><td>Portal user</td><td><code>catalog/owners.yaml</code>. Add a <code>User</code> whose name equals your GitHub username, or you cannot sign in.</td></tr>
+<tr><td>Region <code>eu-west-1</code></td><td><code>Makefile</code> line 23; <code>infra/bin/idp.ts</code> line 21; the EKS application files; the EKS issuers; the EKS bucket definition.</td></tr>
+<tr><td>Budget limit and start month</td><td><code>Makefile</code> lines 43 to 47, and <code>docs/COST.md</code>.</td></tr>
+<tr><td>GitHub sign-in callback</td><td>Registered in the OAuth App itself, for <code>http://localhost:7007</code>.</td></tr>
+</tbody>
+</table>
+<div class="note"><b>Moving to a new AWS account or domain</b>Deploy CostStack first and confirm its emails. Deploy DnsDelegationStack and DnsStack, then put that set's four nameservers at your registrar. The old nameserver set cannot be transferred; the previous owner should remove their NS records before deleting their stack. A quick search for the old values finds every place: <code>grep -rn "seniormankelz\|kelechi-nwankpa" --exclude-dir=node_modules .</code></div>
+
+<h2>Your first week</h2>
+<table>
+<thead><tr><th style="width:20mm">Day</th><th>Do</th><th style="width:56mm">You are done when</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>Read chapters 1 to 4. Clone the repository. Run <code>make check</code> and <code>make bootstrap</code>. Read <code>CLAUDE.md</code> and skim the decision index.</td><td>You can explain figure 1 and the one rule without notes.</td></tr>
+<tr><td>2</td><td>Build the laptop cluster from nothing using chapter 10, including Vault.</td><td>All 28 applications are Synced and Healthy.</td></tr>
+<tr><td>3</td><td>Open every screen. Call <code>platform-hello</code>'s <code>/hello</code>, then find that request's numbers, log line and trace in Grafana.</td><td>You followed one request across all three kinds of evidence.</td></tr>
+<tr><td>4</td><td>Break things on purpose: restart the Vault pod and recover; edit a Deployment by hand and watch ArgoCD undo it; try to run a pod with <code>:latest</code>.</td><td>You recovered each time using only the runbooks.</td></tr>
+<tr><td>5</td><td>Create a real service through the Backstage form and take it to a live route. This is gap 1 in chapter 13.</td><td>A second service answers over HTTPS on the laptop.</td></tr>
+<tr><td>6</td><td>Run every offline test. Read <code>infra/bin/idp.ts</code> and <code>cluster-stack.ts</code> alongside chapter 8. Read the EKS runbook.</td><td>You can say what each stack is for and who holds which role.</td></tr>
+<tr><td>7</td><td>Fix the out-of-date documents in chapter 13, starting with <code>README.md</code>. Decide which gaps you will close.</td><td>The README describes the platform as it is.</td></tr>
+</tbody>
+</table>
+<p class="small">An AWS session is deliberately not in the first week. Run one only after the laptop holds no surprises, and only with budget room confirmed by <code>make aws-preflight</code>.</p>
+
+<h2>Things never to do</h2>
+<div class="bad">
+<ul>
+<li>Never commit a secret, or a file named <code>.env</code>.</li>
+<li>Never leave AWS resources running after a session.</li>
+<li>Never use <code>:latest</code> image tags in manifests.</li>
+<li>Never <code>kubectl apply</code> against a real cluster outside a written runbook.</li>
+<li>Never hard-refresh every ArgoCD application at once.</li>
+<li>Never run <code>docker system prune --volumes</code>; it deletes the cluster's disks.</li>
+<li>Never delete DnsDelegationStack or the NS records between sessions.</li>
+<li>Never remove <code>LOG_LEVEL=-1</code> from the MinIO provider.</li>
+<li>Never write an AWS permission with <code>Resource: "*"</code> on a write action without a decision record.</li>
+<li>Never force-push <code>main</code>.</li>
+</ul></div>
+
+<!-- 15 -->
+<h1 id="c15"><span class="num">15</span>Decision index</h1>
+<p class="lead">All 41 decision records in <code>docs/adr/</code>. Each file gives the context, the options rejected and the consequences. Read the one that matches before changing that part.</p>
+<table>
+<thead><tr><th style="width:12mm">#</th><th>Decision</th></tr></thead>
+<tbody>
+<tr><th colspan="2">Foundations</th></tr>
+<tr><td>0001</td><td>Record architecture decisions</td></tr>
+<tr><td>0002</td><td>Use AWS CDK for the base infrastructure</td></tr>
+<tr><td>0003</td><td>Use Crossplane for per-service infrastructure</td></tr>
+<tr><td>0004</td><td>One region, designed so more can be added</td></tr>
+<tr><td>0005</td><td>Develop on a local <code>kind</code> cluster first</td></tr>
+<tr><td>0006</td><td>Keep <code>cdk.context.json</code> out of Git</td></tr>
+<tr><th colspan="2">AWS base</th></tr>
+<tr><td>0007</td><td>Private endpoints instead of a NAT gateway (replaced by 0035)</td></tr>
+<tr><td>0008</td><td>Our own encryption keys, one per kind of data</td></tr>
+<tr><td>0009</td><td>GitHub Actions logs in to AWS with its identity, not stored keys</td></tr>
+<tr><td>0010</td><td>EKS on Fargate only, with no servers to manage</td></tr>
+<tr><td>0011</td><td>Image registry with tags that cannot be overwritten</td></tr>
+<tr><td>0012</td><td>Delegate the subdomain <code>idp.seniormankelz.dev</code></td></tr>
+<tr><td>0013</td><td>Policy for suppressing cdk-nag findings</td></tr>
+<tr><th colspan="2">Cluster add-ons</th></tr>
+<tr><td>0014</td><td>Install ArgoCD from the plain official file, not Helm</td></tr>
+<tr><td>0015</td><td>Use the app-of-apps pattern</td></tr>
+<tr><td>0016</td><td>Install cert-manager with Helm through ArgoCD</td></tr>
+<tr><td>0017</td><td>Self-signed certificates on the laptop, Let's Encrypt on EKS</td></tr>
+<tr><td>0018</td><td>Install External Secrets Operator with Helm</td></tr>
+<tr><td>0019</td><td>Vault as a single instance unlocked by hand</td></tr>
+<tr><td>0020</td><td>Vault on the laptop, AWS Secrets Manager on EKS</td></tr>
+<tr><td>0021</td><td>external-dns: pretend provider on the laptop, Route 53 on EKS</td></tr>
+<tr><td>0022</td><td>Leave the AWS load balancer controller until EKS</td></tr>
+<tr><th colspan="2">Observability</th></tr>
+<tr><td>0023</td><td>metrics-server kept separate from Prometheus</td></tr>
+<tr><td>0024</td><td>Install Prometheus, Grafana and Alertmanager as one bundle</td></tr>
+<tr><td>0025</td><td>Use each chart's own monitors; hand-write only where needed</td></tr>
+<tr><td>0030</td><td>Loki, Alloy, Tempo and the OpenTelemetry Collector</td></tr>
+<tr><th colspan="2">Crossplane and storage</th></tr>
+<tr><td>0026</td><td>Crossplane core version and install</td></tr>
+<tr><td>0027</td><td>The first request type, <code>ObjectBucket</code></td></tr>
+<tr><td>0029</td><td>MinIO on the laptop, S3 on EKS</td></tr>
+<tr><th colspan="2">Portal, template and pipeline</th></tr>
+<tr><td>0028</td><td>Install Backstage with its official chart</td></tr>
+<tr><td>0031</td><td>The template: Node.js and Fastify, one repository per service</td></tr>
+<tr><td>0032</td><td>One shared pipeline, no stored keys, scan and sign, commit the tag</td></tr>
+<tr><th colspan="2">Running on EKS</th></tr>
+<tr><td>0033</td><td>Route traffic through the Gateway API; no Ingress</td></tr>
+<tr><td>0034</td><td>Bucket access on AWS through the pod's identity, not a stored key</td></tr>
+<tr><td>0035</td><td>One NAT gateway per session; no private endpoints</td></tr>
+<tr><td>0036</td><td>A trimmed permission set for the load balancer controller</td></tr>
+<tr><td>0037</td><td>Per-session AWS identities enter at bootstrap, not through Git</td></tr>
+<tr><td>0038</td><td>cert-manager may write certificate challenge records only</td></tr>
+<tr><td>0039</td><td>Fixed nameservers through a reserved set</td></tr>
+<tr><td>0040</td><td>external-dns may write hostname records only</td></tr>
+<tr><td>0041</td><td>Crossplane on AWS is limited by a name prefix and a permission ceiling</td></tr>
+</tbody>
+</table>
+
+<!-- 16 -->
+<h1 id="c16"><span class="num">16</span>Glossary</h1>
+<table>
+<tbody>
+<tr><td style="width:44mm"><b>ADR</b></td><td>Architecture decision record. A short document explaining one design choice and why.</td></tr>
+<tr><td><b>App-of-apps</b></td><td>An ArgoCD pattern where one application installs a folder of other applications.</td></tr>
+<tr><td><b>Application (ArgoCD)</b></td><td>An object that says "keep this folder or chart in Git applied to this namespace".</td></tr>
+<tr><td><b>CDK</b></td><td>AWS Cloud Development Kit. Code that generates AWS infrastructure.</td></tr>
+<tr><td><b>Claim</b></td><td>A developer's request to Crossplane, such as one <code>ObjectBucket</code>.</td></tr>
+<tr><td><b>Composition</b></td><td>Crossplane's recipe for what to create when a claim arrives.</td></tr>
+<tr><td><b>Controller</b></td><td>A program that keeps comparing what is wanted with what exists and fixes the difference.</td></tr>
+<tr><td><b>EKS</b></td><td>Amazon's managed Kubernetes.</td></tr>
+<tr><td><b>ExternalSecret</b></td><td>An object naming a Vault path and the Kubernetes Secret it should become.</td></tr>
+<tr><td><b>Fargate</b></td><td>A way to run pods on AWS without managing servers. Each pod is billed by the second.</td></tr>
+<tr><td><b>Fargate profile</b></td><td>The list of namespaces whose pods are allowed to run on Fargate.</td></tr>
+<tr><td><b>Gateway / HTTPRoute</b></td><td>The Gateway API's two halves: the shared front door, and one service's rule for attaching to it.</td></tr>
+<tr><td><b>GitOps</b></td><td>Changing a system only by committing to Git, with a controller applying the change.</td></tr>
+<tr><td><b>Helm chart</b></td><td>A packaged, versioned set of Kubernetes manifests with settings.</td></tr>
+<tr><td><b>IAM role</b></td><td>A named set of AWS permissions that a program can take on temporarily.</td></tr>
+<tr><td><b>IRSA</b></td><td>"IAM roles for service accounts". A pod proves its Kubernetes identity to AWS and receives short-lived access to one role.</td></tr>
+<tr><td><b>kind</b></td><td>"Kubernetes in Docker". A whole cluster in one container on a laptop.</td></tr>
+<tr><td><b>Kustomize</b></td><td>A tool that adjusts plain manifests, used here to set the image tag.</td></tr>
+<tr><td><b>Namespace</b></td><td>A named area of a cluster. Each component and each service has its own.</td></tr>
+<tr><td><b>OIDC</b></td><td>A standard way for one system to prove an identity to another without a shared password.</td></tr>
+<tr><td><b>Permissions boundary</b></td><td>A ceiling on what a role can ever do, whatever else is attached to it.</td></tr>
+<tr><td><b>Pod</b></td><td>One or more containers run together. The smallest thing Kubernetes runs.</td></tr>
+<tr><td><b>Provider (Crossplane)</b></td><td>A plug-in that knows how to talk to one external system, such as S3 or MinIO.</td></tr>
+<tr><td><b>Reconcile</b></td><td>One pass of a controller's loop: read, look, fix.</td></tr>
+<tr><td><b>Seal / unseal</b></td><td>Vault locks its data when it restarts. Unsealing is entering enough keys to unlock it.</td></tr>
+<tr><td><b>Service account</b></td><td>The identity a pod runs as inside Kubernetes.</td></tr>
+<tr><td><b>ServiceMonitor</b></td><td>An object telling Prometheus which service to collect numbers from.</td></tr>
+<tr><td><b>Stack</b></td><td>A group of AWS resources created and deleted together by CloudFormation.</td></tr>
+<tr><td><b>Sync wave</b></td><td>A number that tells ArgoCD the order in which to apply things.</td></tr>
+<tr><td><b>XRD</b></td><td>The definition of a Crossplane request type: its name and the fields a developer may set.</td></tr>
+</tbody>
+</table>
+
+</body>
+</html>
