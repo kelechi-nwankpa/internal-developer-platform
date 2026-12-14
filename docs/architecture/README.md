@@ -11,7 +11,7 @@ This directory holds the durable architecture artefacts:
 
 Every diagram is **text in Git**, so a change to a picture is a reviewable diff. Two formats are used:
 
-- **Hand-written SVG** in [`img/`](img/), for diagrams where the arrangement carries the meaning (1 and 2). The layout is chosen by hand, because an automatic layout tool gave pictures with crossing lines that were hard to read.
+- **Hand-written SVG** in [`img/`](img/), for diagrams where the arrangement carries the meaning (1, 2 and 4). The layout is chosen by hand, because an automatic layout tool gave pictures with crossing lines that were hard to read.
 - **Mermaid** inside the Markdown file, for step-by-step diagrams (3), where the tool's layout is already clear.
 
 No exported PNG copies are kept: GitHub renders both formats directly, and a second copy would drift from the first.
@@ -23,6 +23,7 @@ No exported PNG copies are kept: GitHub renders both formats directly, and a sec
 | [01-big-picture.md](01-big-picture.md) | Phase 10 | What the platform is, who uses it, and what it connects to |
 | [02-inside-the-cluster.md](02-inside-the-cluster.md) | Phase 10 | The parts inside the cluster, grouped by job, on the laptop and on AWS |
 | [03-form-to-live.md](03-form-to-live.md) | Phase 10 | The steps, in order, from the create form to a live service |
+| [04-aws-layout.md](04-aws-layout.md) | Phase 10 | What exists in AWS during a session, and how a request gets in |
 
 ## References
 

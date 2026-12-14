@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 800" width="1320" height="800" role="img" aria-labelledby="t d" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="t">The AWS layout</title>
+  <desc id="d">A visitor looks up a service's name in Route 53, connects to the load balancer in the public subnets, which forwards to the gateway pod in the private subnets, which passes the request to the service. The service uses an S3 bucket. Pods reach the internet only through the NAT gateway.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#495057"/>
+    </marker>
+  </defs>
+
+  <rect width="1320" height="800" fill="#ffffff"/>
+
+  <!-- heading -->
+  <text x="40" y="46" font-size="22" font-weight="700" fill="#212529">The AWS layout</text>
+  <text x="40" y="70" font-size="14" fill="#5c6670">What exists during a session. Follow 1 to 5 for a visitor's request; the dashed line is the only way out.</text>
+
+  <!-- outside actors -->
+  <rect x="95" y="98" width="250" height="48" rx="24" fill="#f1f3f5" stroke="#868e96" stroke-width="1.5"/>
+  <text x="220" y="118" font-size="14" font-weight="700" text-anchor="middle" fill="#212529">The internet</text>
+  <text x="220" y="135" font-size="12" text-anchor="middle" fill="#5c6670">GitHub, image registries, Let's Encrypt</text>
+
+  <rect x="405" y="98" width="190" height="48" rx="24" fill="#f1f3f5" stroke="#868e96" stroke-width="1.5"/>
+  <text x="500" y="118" font-size="14" font-weight="700" text-anchor="middle" fill="#212529">Visitor</text>
+  <text x="500" y="135" font-size="12" text-anchor="middle" fill="#5c6670">opens a service's address</text>
+
+  <!-- aws -->
+  <rect x="40" y="180" width="1240" height="590" rx="14" fill="#f8f9fb" stroke="#adb5bd" stroke-width="1.5"/>
+  <text x="60" y="206" font-size="11" font-weight="700" letter-spacing="1" fill="#6c757d">AWS · IRELAND (EU-WEST-1)</text>
+
+  <!-- vpc -->
+  <rect x="70" y="225" width="780" height="415" rx="12" fill="#ffffff" stroke="#adb5bd" stroke-width="1.5" stroke-dasharray="6 5"/>
+  <text x="88" y="250" font-size="11" font-weight="700" letter-spacing="1" fill="#6c757d">THE NETWORK (VPC) · THREE ZONES</text>
+
+  <!-- public band -->
+  <rect x="90" y="265" width="740" height="110" rx="10" fill="#fff4e5" stroke="#d98a1f" stroke-width="1.5"/>
+  <text x="106" y="287" font-size="11" font-weight="700" letter-spacing="1" fill="#a8650d">PUBLIC SUBNETS · REACHABLE FROM THE INTERNET</text>
+
+  <rect x="120" y="300" width="200" height="58" rx="10" fill="#ffffff" stroke="#868e96" stroke-width="1.5"/>
+  <text x="220" y="324" font-size="14" font-weight="700" text-anchor="middle" fill="#212529">NAT gateway</text>
+  <text x="220" y="343" font-size="12" text-anchor="middle" fill="#5c6670">the only way out</text>
+
+  <rect x="400" y="300" width="200" height="58" rx="10" fill="#ffffff" stroke="#868e96" stroke-width="1.5"/>
+  <text x="500" y="324" font-size="14" font-weight="700" text-anchor="middle" fill="#212529">Load balancer</text>
+  <text x="500" y="343" font-size="12" text-anchor="middle" fill="#5c6670">the only way in</text>
+
+  <!-- private band -->
+  <rect x="90" y="425" width="740" height="195" rx="10" fill="#eaf7ef" stroke="#2f9e5b" stroke-width="1.5"/>
+  <text x="106" y="447" font-size="11" font-weight="700" letter-spacing="1" fill="#1f7a43">PRIVATE SUBNETS · NO WAY IN FROM THE INTERNET</text>
+  <text x="106" y="603" font-size="12" fill="#5c6670">The cluster's pods run here on Fargate, each on its own small machine.</text>
+
+  <rect x="120" y="466" width="200" height="100" rx="10" fill="#eaf2ff" stroke="#3b6fd4" stroke-width="1.5"/>
+  <text x="220" y="494" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4fb0">Platform parts</text>
+  <text font-size="12" text-anchor="middle" fill="#5c6670">
+    <tspan x="220" y="518">ArgoCD · Crossplane</tspan>
+    <tspan x="220" y="535">cert-manager · external-dns</tspan>
+  </text>
+
+  <rect x="400" y="466" width="200" height="100" rx="10" fill="#eaf2ff" stroke="#3b6fd4" stroke-width="1.5"/>
+  <text x="500" y="494" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4fb0">Gateway</text>
+  <text font-size="12" text-anchor="middle" fill="#5c6670">
+    <tspan x="500" y="518">ends HTTPS and picks</tspan>
+    <tspan x="500" y="535">the right service</tspan>
+  </text>
+
+  <rect x="660" y="466" width="150" height="100" rx="10" fill="#eaf2ff" stroke="#3b6fd4" stroke-width="1.5"/>
+  <text x="735" y="494" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4fb0">A service</text>
+  <text x="735" y="518" font-size="12" text-anchor="middle" fill="#5c6670">platform-hello</text>
+
+  <!-- aws services column -->
+  <text x="920" y="250" font-size="11" font-weight="700" letter-spacing="1" fill="#6c757d">AWS SERVICES THE CLUSTER USES</text>
+  <g>
+    <rect x="920" y="265" width="330" height="60" rx="10" fill="#f1f3f5" stroke="#868e96" stroke-width="1.5"/>
+    <text x="1085" y="290" font-size="14" font-weight="700" text-anchor="middle" fill="#212529">Route 53</text>
+    <text x="1085" y="309" font-size="12" text-anchor="middle" fill="#5c6670">the DNS zone: turns a name into an address</text>
+
+    <rect x="920" y="340" width="330" height="60" rx="10" fill="#f1f3f5" stroke="#868e96" stroke-width="1.5"/>
+    <text x="1085" y="365" font-size="14" font-weight="700" text-anchor="middle" fill="#212529">EKS control plane</text>
+    <text x="1085" y="384" font-size="12" text-anchor="middle" fill="#5c6670">the cluster's brain, run by AWS</text>
+
+    <rect x="920" y="415" width="330" height="60" rx="10" fill="#f1f3f5" stroke="#868e96" stroke-width="1.5"/>
+    <text x="1085" y="440" font-size="14" font-weight="700" text-anchor="middle" fill="#212529">KMS keys</text>
+    <text x="1085" y="459" font-size="12" text-anchor="middle" fill="#5c6670">encrypt the cluster's secrets, logs and images</text>
+
+    <rect x="920" y="486" width="330" height="60" rx="10" fill="#f1f3f5" stroke="#868e96" stroke-width="1.5"/>
+    <text x="1085" y="511" font-size="14" font-weight="700" text-anchor="middle" fill="#212529">S3</text>
+    <text x="1085" y="530" font-size="12" text-anchor="middle" fill="#5c6670">one bucket per service, made by Crossplane</text>
+
+    <rect x="920" y="557" width="330" height="60" rx="10" fill="#f1f3f5" stroke="#868e96" stroke-width="1.5"/>
+    <text x="1085" y="582" font-size="14" font-weight="700" text-anchor="middle" fill="#212529">IAM roles</text>
+    <text x="1085" y="601" font-size="12" text-anchor="middle" fill="#5c6670">one per job, so no pod holds a stored key</text>
+  </g>
+
+  <!-- permanent strip -->
+  <rect x="70" y="665" width="1180" height="80" rx="10" fill="#ffffff" stroke="#adb5bd" stroke-width="1.5"/>
+  <text x="90" y="690" font-size="11" font-weight="700" letter-spacing="1" fill="#6c757d">STAYS BETWEEN SESSIONS · COSTS NOTHING</text>
+  <text x="90" y="714" font-size="14" fill="#212529">Budget alarms  ·  Automatic teardown timer (4 hours)  ·  Fixed nameservers</text>
+  <text x="90" y="733" font-size="12" fill="#5c6670">Everything else in this picture is created at the start of a session and deleted at the end.</text>
+
+  <!-- request path -->
+  <g fill="none" stroke="#495057" stroke-width="1.6">
+    <path d="M595 122 H1215 V263" marker-end="url(#arrow)"/>
+    <path d="M500 146 V298" marker-end="url(#arrow)"/>
+    <path d="M500 358 V464" marker-end="url(#arrow)"/>
+    <path d="M600 516 H658" marker-end="url(#arrow)"/>
+    <path d="M810 516 H918" marker-end="url(#arrow)"/>
+  </g>
+  <!-- way out -->
+  <g fill="none" stroke="#495057" stroke-width="1.6" stroke-dasharray="5 4">
+    <path d="M220 466 V360" marker-end="url(#arrow)"/>
+    <path d="M220 300 V148" marker-end="url(#arrow)"/>
+  </g>
+
+  <!-- numbers -->
+  <g font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">
+    <circle cx="640" cy="122" r="10" fill="#343a40"/><text x="640" y="126.5">1</text>
+    <circle cx="500" cy="163" r="10" fill="#343a40"/><text x="500" y="167.5">2</text>
+    <circle cx="500" cy="400" r="10" fill="#343a40"/><text x="500" y="404.5">3</text>
+    <circle cx="629" cy="494" r="10" fill="#343a40"/><text x="629" y="498.5">4</text>
+    <circle cx="865" cy="494" r="10" fill="#343a40"/><text x="865" y="498.5">5</text>
+  </g>
+
+  <!-- labels -->
+  <g font-size="12" fill="#495057">
+    <text x="658" y="113">looks up the name</text>
+    <text x="518" y="167">connects over HTTPS</text>
+    <text x="518" y="404">forwards to the gateway</text>
+    <text x="858" y="538">its files</text>
+    <text x="234" y="167">code, images, certificates</text>
+    <text x="234" y="404">outbound only</text>
+  </g>
+</svg>
