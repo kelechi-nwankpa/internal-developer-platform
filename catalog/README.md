@@ -6,9 +6,9 @@ Backstage catalog entities for the IDP platform itself. These files declare *wha
 
 | File | Entities | Purpose |
 |---|---|---|
-| [`owners.yaml`](owners.yaml) | `User(kaycee)` + `Group(platform-team)` | The identity model. Every other entity's `spec.owner` points at `platform-team`. |
+| [`owners.yaml`](owners.yaml) | `User(kelechi-nwankpa)` + `Group(platform-team)` | The identity model. Every other entity's `spec.owner` points at `platform-team`. |
 | [`systems.yaml`](systems.yaml) | `Domain(idp)` + 3 `System`s | The grouping model. Components belong to one System; Systems belong to the top-level Domain. |
-| [`components.yaml`](components.yaml) | 14 `Component`s | Every ArgoCD Application on the cluster + ArgoCD itself. Each has `spec.system` linking it into the grouping. |
+| [`components.yaml`](components.yaml) | 14 `Component`s | The platform's main parts, plus ArgoCD itself. Not every one of the 28 ArgoCD Applications has an entry. Each has `spec.system` linking it into the grouping. |
 | [`apis.yaml`](apis.yaml) | 1 `API` | The ObjectBucket XRD (Phase 4). The first infrastructure API this platform offers. Wave 2 / Phase 6 XRDs land here too. |
 
 ## How Backstage picks them up

@@ -1,5 +1,13 @@
 # Phase 1 — AWS baseline via CDK
 
+> **Read this as history.** It records the design as it was in July 2026. Three things changed later:
+>
+> - **Cost.** The "~$14" below was read before the month's charges had all arrived. The final figure was **$27.17** ([`docs/COST.md`](../COST.md)).
+> - **Network.** The nine interface endpoints were replaced by one NAT gateway in Phase 9 ([ADR-0035](../adr/0035-nat-gateway-for-eks-sessions.md)).
+> - **Kubernetes version.** The cluster is now pinned to 1.36, in standard support.
+>
+> For the AWS design as it is today, see [`docs/architecture/04-aws-layout.md`](../architecture/04-aws-layout.md) and the [Phase 9 log](phase-9-eks-activation.md).
+
 - **Status:** ✅ Shipped
 - **Started:** 2026-07-08 (CostStack deploy)
 - **Finished:** 2026-07-13 (aws-down after study session)
