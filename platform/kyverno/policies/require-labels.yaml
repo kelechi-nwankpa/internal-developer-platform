@@ -21,7 +21,8 @@
 #   - app.kubernetes.io/name       (the service name)
 #   - app.kubernetes.io/part-of    (the owning team/system)
 #
-# Mode: Audit (Wave 2.3), promoted to Enforce in Wave 2.4.
+# Mode: Audit. The promotion to Enforce planned for Wave 2.4 has not
+# been done: the policy reports violations and blocks nothing.
 #
 # Known violations to accept in audit review:
 #   - Many chart-installed Pods (Backstage, ArgoCD, etc.) use the

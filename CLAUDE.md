@@ -31,7 +31,7 @@ Non-negotiables — every session must honour these.
 - **Total AWS spend must stay under $40** (raised from $30 by the owner on 2026-11-26 for the Phase 9 EKS session; $28.02 spent as of 2026-12-14 — see `docs/COST.md`).
 - **Default all development to a local `kind` or `k3d` cluster.** AWS is opt-in per session, not baseline.
 - **Every `cdk deploy` needs a matching `cdk destroy`** in the same session. Assume the user will forget; design for that.
-- **Cost guardrails go in BEFORE any AWS action** — AWS Budgets alarms at $5/$15/$30, cost anomaly detection, `Project=idp` tags, gitleaks pre-commit hook.
+- **Cost guardrails go in BEFORE any AWS action** — AWS Budgets alarms at $5/$15/$30/$50, cost anomaly detection, `Project=idp` tags, gitleaks pre-commit hook.
 - **If a design decision adds monthly cost, flag it explicitly with the dollar figure and ask before proceeding.**
 - **Frame local-first as a strength**, not a compromise: "cluster-agnostic, kind for dev, EKS for prod, $0 onboarding" is a stronger interview story than always-on AWS.
 

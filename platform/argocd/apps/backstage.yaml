@@ -1,19 +1,21 @@
 ---
 # backstage — developer portal + service catalog + software templates.
 #
-# Phase 5 MVP install. Uses the official Backstage Helm chart with:
-#   - Default upstream image (ghcr.io/backstage/backstage:latest) — see
-#     ADR-0028 for the explicit tech-debt on :latest. Migration to a
-#     custom-built image lands in Wave 2 or Phase 8.
-#   - PostgreSQL sub-chart enabled (persistent state: catalog, ownership,
-#     template runs) — chart bundles bitnami/postgresql.
-#   - Ingress off — port-forward for kind. Phase 5 Wave 2 or Phase 8
-#     wires cert-manager + Ingress at portal.idp.seniormankelz.dev.
-#   - Guest auth (chart default). No SSO wiring for MVP. Phase 5 Wave 2
-#     could add GitHub OAuth.
+# Installs the official Backstage Helm chart with:
+#   - Our own image, built from portal/ by .github/workflows and pulled
+#     from ghcr.io. The tag is a commit SHA and is changed by hand in
+#     this file after each portal build (no :latest).
+#   - PostgreSQL sub-chart for the catalogue and template runs. Its
+#     passwords come from Vault through External Secrets.
+#   - No public address. Reach it with a port-forward to port 7007.
+#   - Sign-in through GitHub OAuth. Guest access is off (Phase 8).
+#
+# History: the first install (Phase 5 Wave 1) used the upstream demo
+# image and guest sign-in. See ADR-0028 for that decision.
 #
 # See: docs/adr/0028-backstage-install-and-image-strategy.md
-#      docs/phases/phase-5-backstage.md (Task 5.2)
+#      docs/phases/phase-5-backstage.md
+#      docs/phases/phase-8-security-hardening.md (Wave 1, sign-in)
 
 apiVersion: argoproj.io/v1alpha1
 kind: Application
@@ -33,21 +35,6 @@ spec:
     helm:
       valuesObject:
 
-        # ─────────────────────────────────────────────────────────────
-        # Backstage app container
-        # ─────────────────────────────────────────────────────────────
-        # Pinned to 1.32.0 — a known-internally-consistent demo image
-        # that predates the notifications-plugin frontend/backend
-        # mismatch on newer :latest builds. Discovered this the hard
-        # way when :latest broke the whole UI with
-        # "NotImplementedError: No implementation available for
-        # apiRef{plugin.notifications.service}".
-        #
-        # This is a middle ground on ADR-0028's tech debt: still the
-        # upstream demo image (can't add custom plugins), but at least
-        # a pinned tag (satisfies our no-:latest rule, reproducible).
-        # Full Wave 2 fix (custom-built image via backstage-cli) still
-        # in the deferred pile.
         # ─────────────────────────────────────────────────────────────
         # ServiceAccount — pinned name so RBAC binding is stable
         # ─────────────────────────────────────────────────────────────
@@ -176,12 +163,10 @@ spec:
           # pick them up directly.
 
           # ───────────────────────────────────────────────────────────
-          # App config overrides — required for guest auth to work
+          # App config overrides
           # ───────────────────────────────────────────────────────────
-          # Backstage v1.30+ dropped implicit guest auth for security.
-          # Without these overrides the backend returns 401 on every
-          # /api/catalog request and the UI shows "Failed to load
-          # entities." Explicitly enabling guest auth here.
+          # Settings the image does not carry: the base URL, the database,
+          # sign-in, and where the catalogue may read from.
           #
           # Chart renders this into a ConfigMap and mounts it into the
           # container as app-config.extra.yaml, which merges with the

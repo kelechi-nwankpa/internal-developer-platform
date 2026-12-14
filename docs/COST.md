@@ -192,20 +192,23 @@ runs at $0 unless the cap is raised, and the Phase 10 recorded demo
 
 ## What to do at each budget alarm level
 
-Turn "over budget" from panic into runbook.
+Turn "over budget" from panic into runbook. There are four alarms, at
+$5, $15, $30 and $50. Each is a **monthly** budget on resources tagged
+`Project=idp`, and each sends an email when the month's spend reaches it.
 
-### $10 alarm — investigate
+A planned session costs about $1 to $3, so no alarm should fire in a
+normal month. Any alarm means something was left running.
 
-Check what's still running. Usually a forgotten NAT Gateway or EKS cluster.
+### $5 alarm — investigate
+
+Check what is still running. Usually a forgotten NAT Gateway or EKS cluster.
 
 ```bash
-aws eks list-clusters --region eu-west-1
-aws ec2 describe-nat-gateways --region eu-west-1 --filter Name=state,Values=available
-aws rds describe-db-instances --region eu-west-1
-aws elbv2 describe-load-balancers --region eu-west-1
+make aws-audit      # lists anything that still exists and bills
+make aws-status     # every stack in the region and its state
 ```
 
-### $15 alarm — teardown now
+### $15 alarm — tear down now
 
 ```bash
 make aws-down
@@ -213,16 +216,26 @@ make aws-down
 
 Investigate the root cause **before** any further deploys. Log the incident in this file.
 
-### $25 alarm — stop and reassess
-
-Pause AWS work. Move remaining phases to synth-only local iteration. Consider deferring the recorded demo until we understand the cost pattern.
-
 ### $30 alarm — full stop
 
-The alarms are monthly budgets and were left at $5/$15/$30/$50 when the
-project cap went to $40: one month reaching $30 is still a full stop.
+The alarms were left at these levels when the project cap went from $30
+to $40: one month reaching $30 is still a full stop.
 
-Shut everything down. Write a short postmortem to `docs/runbooks/cost-overrun.md` capturing: what was left running, why the alarms below $30 didn't catch it, and what guardrail change would prevent recurrence.
+Shut everything down. Write a short postmortem in the cost incidents log
+below: what was left running, why the alarms below $30 did not catch it,
+and what guardrail change would prevent a repeat.
+
+### $50 alarm — the cap is already broken
+
+This is above the $40 cap for the whole project. It exists as a last
+alarm in case the earlier emails were missed. Run `make aws-nuke` only
+if you intend to remove the guardrails too; otherwise `make aws-down`,
+then check the account by hand.
+
+Two limits to know: the alarms see only tagged resources, and EKS and
+Fargate charges do not carry the tag in Cost Explorer (see the December
+breakdown above). The teardown timer and `make aws-audit` do not depend
+on tags, so they are the stronger guardrails.
 
 ---
 

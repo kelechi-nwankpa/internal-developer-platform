@@ -24,7 +24,7 @@
 #
 # WHY Enforce from day one (the other policies started in Audit):
 #   it matches one namespace with one workload, and the test suite
-#   (platform/kyverno/tests/gateway-namespace/) runs the real proxy pod
+#   (platform/kyverno/tests/restrict-gateway-namespace/) runs the real proxy pod
 #   shape through it. There is no unknown fleet to survey first.
 #
 # Alternatives rejected:
