@@ -22,6 +22,7 @@ Rendered PNG/SVG copies are checked in alongside the source so GitHub renders th
 | File | Introduced in | Purpose |
 |---|---|---|
 | [01-big-picture.md](01-big-picture.md) | Phase 10 | What the platform is, who uses it, and what it connects to |
+| [02-inside-the-cluster.md](02-inside-the-cluster.md) | Phase 10 | The parts inside the cluster, grouped by job, on the laptop and on AWS |
 
 ## References
 
