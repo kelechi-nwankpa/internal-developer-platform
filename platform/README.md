@@ -1,49 +1,101 @@
-# platform/ — in-cluster components (the platform runtime)
+# platform/ — everything that runs inside the cluster
 
-**Contents:** Kubernetes manifests, Helm chart values, and Crossplane compositions for every component that runs **inside** the cluster and turns raw Kubernetes into a *platform*.
+This folder holds the components that turn a plain Kubernetes cluster into a platform: delivery, secrets, certificates, DNS, the front door, storage, monitoring and policy.
 
-## What lives here
+**Nothing here is applied by hand.** ArgoCD reads this folder from Git and keeps the cluster matching it. To change the platform, change a file here and commit.
 
-Roughly the order in which each component arrives:
+## How it is organised
 
-| Component | Introduced in | Purpose |
+There are two kinds of thing in this folder.
+
+1. **Application files** in [`argocd/apps/`](argocd/apps/). Each one tells ArgoCD about one component: where its source is, which namespace it goes in, and which version to use. This is the list of what the platform runs.
+2. **Configuration folders**, one per component, such as [`gateway/`](gateway/) or [`kyverno/`](kyverno/). They hold the YAML that an application file points at.
+
+Most tools arrive as **two applications**:
+
+- one installs the tool from its upstream Helm chart, for example `cert-manager`
+- one applies our own settings for it from a folder here, for example `cert-manager-issuers` → [`cert-manager/`](cert-manager/)
+
+They are separate so that a chart upgrade and a settings change are different commits, and so the tool exists before its settings are applied.
+
+A single root application, [`argocd/root-app.yaml`](argocd/root-app.yaml), points at `argocd/apps/`. Applying that one file is the only manual step; ArgoCD installs everything else. This is the app-of-apps pattern ([ADR-0015](../docs/adr/0015-argocd-app-of-apps-pattern.md)).
+
+## What each folder is for
+
+| Folder | What it holds | Job on the platform |
 |---|---|---|
-| **ArgoCD** | Phase 2 | GitOps continuous delivery. The app-of-apps root points here. |
-| **cert-manager** | Phase 2 | Automated TLS certificate issuance (Let's Encrypt / ACM). |
-| **ExternalDNS** | Phase 2 | Auto-populates Route53 records from Ingress annotations. |
-| **AWS Load Balancer Controller** | Phase 2 | ALB provisioning driven by Ingress objects. |
-| **External Secrets Operator (ESO)** | Phase 2 | Materialises Kubernetes `Secret` objects from AWS Secrets Manager. |
-| **metrics-server** | Phase 3 | Basic CPU/memory metrics for HPA. |
-| **Prometheus + Grafana + Loki + Tempo** | Phase 3 | Observability stack (metrics, logs, traces). |
-| **OpenTelemetry Collector** | Phase 3 | Unified telemetry pipeline. |
-| **Crossplane + provider-aws** | Phase 4 | K8s-native infra API — provisions per-service AWS resources on demand. |
-| **Crossplane Compositions (XRDs)** | Phase 4 | Opinionated abstractions: `PostgresDatabase`, `ObjectBucket`, `ManagedSecret`, `Namespace`. |
-| **Kyverno** | Phase 8 | Policy engine — blocks `:latest` tags, wildcard IAM, unsigned images, etc. |
-| **NetworkPolicies** | Phase 8 | Deny-by-default east-west traffic. |
-| **image verification (cosign)** | Phase 8 | Kyverno rule that admission-blocks unsigned images. |
+| [`argocd/`](argocd/) | The root applications, the application files, ArgoCD's own settings | Delivery: keeps the cluster matching Git |
+| [`namespaces/`](namespaces/) | Namespaces that need labels before anything is installed in them | Groundwork |
+| [`vault/`](vault/) | The permission that lets Vault check a pod's identity | Secrets: where they are stored |
+| [`external-secrets/`](external-secrets/) | The connection from the cluster to Vault | Secrets: copies them from Vault into the cluster |
+| [`cert-manager/`](cert-manager/) | Certificate issuers for the laptop cluster | HTTPS certificates |
+| [`gateway/`](gateway/) | The shared gateway, its certificate, the redirect from HTTP to HTTPS | The front door every service is reached through |
+| [`crossplane/`](crossplane/) | The `ObjectBucket` definition and how a bucket is built on MinIO and on S3 | Self-service storage |
+| [`minio/`](minio/) | A small local object store | Stands in for S3 on a laptop |
+| [`monitoring/`](monitoring/) | Alert rules, a dashboard, the alert email settings | Metrics and alerting |
+| [`observability/`](observability/) | The request for the storage credentials the log and trace tools share | Logs and traces |
+| [`kyverno/`](kyverno/) | Six cluster policies and their tests | Refuses pods that break the safety rules |
+| [`network-policies/`](network-policies/) | Which pods may talk to which | Network isolation |
+| [`backstage/`](backstage/) | The portal's access to the cluster, and its requests for the secrets it needs from Vault | The developer portal |
+| [`kind/`](kind/) | The local cluster's definition | Used by `make kind-up` |
 
-## Why this is its own directory
+The tools themselves (Prometheus, Loki, Tempo, Kyverno, Crossplane and the rest) have no folder of their own when the upstream chart needs no extra files. Their settings sit inside their application file in `argocd/apps/`.
 
-Everything here is **GitOps-managed** (see [CLAUDE.md §4](../CLAUDE.md)). ArgoCD reconciles the state of the cluster to whatever lives here. Manual `kubectl apply` against a real cluster is a debugging tool, not a workflow.
+## Laptop and AWS
 
-This separates from `infra/` because these components run *inside* the cluster the substrate provides — they don't provision the substrate itself. And it separates from `portal/` because Backstage is a developer-facing UI, not a cluster runtime component.
+The same platform runs in two places. Where a component must differ on AWS, there is a second copy with `-eks` in its name.
 
-## When this arrives
+| For the laptop cluster (kind) | For AWS (EKS) |
+|---|---|
+| [`argocd/root-app.yaml`](argocd/root-app.yaml) | [`argocd/root-app-eks.yaml`](argocd/root-app-eks.yaml) |
+| [`argocd/apps/`](argocd/apps/), 28 applications | [`argocd/apps-eks/`](argocd/apps-eks/), 9 applications |
+| [`cert-manager/`](cert-manager/): self-signed certificates | [`cert-manager-eks/`](cert-manager-eks/): Let's Encrypt |
+| [`gateway/`](gateway/) | [`gateway-eks/`](gateway-eks/): adds an AWS load balancer |
+| [`crossplane/`](crossplane/): buckets on MinIO | [`crossplane-eks/`](crossplane-eks/): buckets on S3 |
 
-**Phase 2** and expands through Phases 3, 4, and 8.
+The AWS side is a smaller slice on purpose. It runs delivery, certificates, DNS, the gateway, Crossplane and one service. The portal and the monitoring stack run on the laptop cluster only. The reasons are in the [Phase 9 log](../docs/phases/phase-9-eks-activation.md).
 
-## Local workflow
+[`eks/`](eks/) holds what the AWS cluster needs before ArgoCD exists: the ArgoCD install itself, and templates for the identities that are different in every session. Those identities are filled in by `make eks-bootstrap` and never committed ([ADR-0037](../docs/adr/0037-session-identities-enter-at-bootstrap.md)).
 
-Everything here targets a local `kind` cluster by default (see [ADR-0005](../docs/adr/0005-local-first-development-with-kind.md)):
+## Common jobs
+
+| I want to | Do this |
+|---|---|
+| See which version of a tool runs | Open its file in [`argocd/apps/`](argocd/apps/) and read `targetRevision` |
+| Upgrade a tool | Change `targetRevision` in that file and commit |
+| Change a tool's settings | Edit its application file or its folder here, and commit |
+| Add a component | Add one application file to `argocd/apps/` and commit. ArgoCD picks it up |
+| Remove a component | Delete its application file and commit. ArgoCD removes it from the cluster |
+| Add the same component on AWS | Add a file to `argocd/apps-eks/` and run `make eks-apps-test` |
+
+Versions are not listed in this file, because a list here would go out of date. The application files are the only place they are written.
+
+## Checks you can run without a cluster
+
+| Command | Checks |
+|---|---|
+| `make rules-test` | Every alert rule fires when it should, and only then |
+| `make policy-test` | Each Kyverno policy allows and refuses the right example pods |
+| `make composition-test` | A bucket request renders the expected resources and access rules |
+| `make eks-apps-test` | The AWS applications agree with the AWS code in `infra/` |
+
+## Start it locally
 
 ```bash
-make kind-up               # starts local kind cluster (Phase 2+)
-kubectl apply -k platform/argocd     # bootstrap ArgoCD once, then GitOps takes over
-# ArgoCD reconciles the rest of platform/ from Git
+make kind-up                # create the local cluster
+make argocd-install         # install ArgoCD
+make argocd-bootstrap-root  # apply the root application; ArgoCD does the rest
 ```
 
-## Relates to
+Vault must then be unsealed and the secrets entered by hand, because they are never stored in Git. See [`docs/runbooks/kind-recovery.md`](../docs/runbooks/kind-recovery.md).
 
-- `infra/` — provides the AWS substrate this runtime runs inside.
-- `portal/` — the developer-facing UI that *drives* provisioning through Crossplane compositions defined here.
-- `templates/` — golden paths that scaffold workloads which then get deployed via ArgoCD (managed here).
+## Two things to know before you change anything
+
+- **Do not hard-refresh every application at once.** Some charts generate passwords, and a hard refresh rewrites them so they stop matching the database.
+- **Vault seals itself whenever its pod restarts.** If secrets stop arriving after a restart, unseal Vault first.
+
+## Related folders
+
+- [`infra/`](../infra/): the AWS network, cluster and roles this runs on.
+- [`portal/`](../portal/): the Backstage app. Only its cluster access and secret requests live here.
+- [`templates/`](../templates/): the starter for new services, which ArgoCD then deploys.
