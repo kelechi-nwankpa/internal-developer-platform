@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1140 760" width="1140" height="760" role="img" aria-labelledby="t d" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="t">What runs in the cluster</title>
+  <desc id="d">A request enters through the front door, reaches a service, and the service uses storage, secrets and visibility. Delivery and guardrails act on all of them.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#495057"/>
+    </marker>
+  </defs>
+
+  <rect width="1140" height="760" fill="#ffffff"/>
+
+  <!-- heading -->
+  <text x="40" y="46" font-size="22" font-weight="700" fill="#212529">What runs in the cluster</text>
+  <text x="40" y="70" font-size="14" fill="#5c6670">Follow 1, 2, 3 down the centre. The two side columns act on everything between them.</text>
+
+  <!-- cluster -->
+  <rect x="180" y="150" width="930" height="570" rx="14" fill="#f8f9fb" stroke="#adb5bd" stroke-width="1.5"/>
+  <text x="200" y="178" font-size="12" font-weight="700" letter-spacing="1" fill="#6c757d">ONE KUBERNETES CLUSTER</text>
+
+  <!-- visitor -->
+  <rect x="575" y="88" width="140" height="36" rx="18" fill="#f1f3f5" stroke="#868e96" stroke-width="1.5"/>
+  <text x="645" y="111" font-size="14" text-anchor="middle" fill="#212529">Visitor</text>
+
+  <!-- git -->
+  <path d="M40 420 v50 a50 12 0 0 0 100 0 v-50" fill="#f1f3f5" stroke="#868e96" stroke-width="1.5"/>
+  <ellipse cx="90" cy="420" rx="50" ry="12" fill="#f1f3f5" stroke="#868e96" stroke-width="1.5"/>
+  <text x="90" y="453" font-size="14" font-weight="700" text-anchor="middle" fill="#212529">Git</text>
+  <text x="90" y="471" font-size="11" text-anchor="middle" fill="#5c6670">the wanted state</text>
+
+  <!-- left column: delivery -->
+  <rect x="200" y="200" width="130" height="500" rx="10" fill="#eaf7ef" stroke="#2f9e5b" stroke-width="1.5"/>
+  <text x="265" y="236" font-size="15" font-weight="700" text-anchor="middle" fill="#1f7a43">Delivery</text>
+  <text x="265" y="262" font-size="14" text-anchor="middle" fill="#212529">ArgoCD</text>
+  <text font-size="12" text-anchor="middle" fill="#5c6670">
+    <tspan x="265" y="296">Reads Git.</tspan>
+    <tspan x="265" y="313">Installs and</tspan>
+    <tspan x="265" y="330">repairs every</tspan>
+    <tspan x="265" y="347">part to match.</tspan>
+  </text>
+
+  <!-- right column: guardrails -->
+  <rect x="960" y="200" width="130" height="500" rx="10" fill="#fff4e5" stroke="#d98a1f" stroke-width="1.5"/>
+  <text x="1025" y="236" font-size="15" font-weight="700" text-anchor="middle" fill="#a8650d">Guardrails</text>
+  <text font-size="14" text-anchor="middle" fill="#212529">
+    <tspan x="1025" y="262">Kyverno</tspan>
+    <tspan x="1025" y="281">Network policies</tspan>
+  </text>
+  <text font-size="12" text-anchor="middle" fill="#5c6670">
+    <tspan x="1025" y="315">Checks every</tspan>
+    <tspan x="1025" y="332">pod before it</tspan>
+    <tspan x="1025" y="349">starts. Limits</tspan>
+    <tspan x="1025" y="366">who can talk</tspan>
+    <tspan x="1025" y="383">to whom.</tspan>
+  </text>
+
+  <!-- centre frame -->
+  <rect x="380" y="200" width="530" height="500" rx="10" fill="none" stroke="#adb5bd" stroke-width="1.5" stroke-dasharray="6 5"/>
+  <text x="396" y="222" font-size="11" font-weight="700" letter-spacing="1" fill="#6c757d">WHAT A SERVICE USES</text>
+
+  <!-- side arrows -->
+  <line x1="330" y1="450" x2="378" y2="450" stroke="#495057" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="960" y1="450" x2="912" y2="450" stroke="#495057" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="200" y1="450" x2="142" y2="450" stroke="#495057" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <text x="170" y="441" font-size="11" text-anchor="middle" fill="#495057">reads</text>
+
+  <!-- front door -->
+  <rect x="475" y="238" width="340" height="86" rx="10" fill="#eaf2ff" stroke="#3b6fd4" stroke-width="1.5"/>
+  <text x="645" y="266" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4fb0">Front door</text>
+  <text x="645" y="288" font-size="14" text-anchor="middle" fill="#212529">Gateway · cert-manager · external-dns</text>
+  <text x="645" y="308" font-size="12" text-anchor="middle" fill="#5c6670">One HTTPS entrance for every service</text>
+
+  <!-- developers -->
+  <rect x="475" y="374" width="340" height="86" rx="10" fill="#eaf2ff" stroke="#3b6fd4" stroke-width="1.5"/>
+  <text x="645" y="402" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4fb0">What developers get</text>
+  <text x="645" y="424" font-size="14" text-anchor="middle" fill="#212529">Backstage portal · each service</text>
+  <text x="645" y="444" font-size="12" text-anchor="middle" fill="#5c6670">The portal they use, the services they own</text>
+
+  <!-- arrow 1: visitor to front door -->
+  <line x1="645" y1="124" x2="645" y2="236" stroke="#495057" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <circle cx="618" cy="137" r="10" fill="#343a40"/>
+  <text x="618" y="141.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">1</text>
+  <text x="657" y="141" font-size="12" fill="#495057">HTTPS request</text>
+
+  <!-- arrow 2: front door to service -->
+  <line x1="645" y1="324" x2="645" y2="372" stroke="#495057" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <circle cx="618" cy="348" r="10" fill="#343a40"/>
+  <text x="618" y="352.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">2</text>
+  <text x="657" y="352" font-size="12" fill="#495057">routes to the service</text>
+
+  <!-- arrow 3: service to the three -->
+  <path d="M645 460 V500 M475 500 H815" fill="none" stroke="#495057" stroke-width="1.6"/>
+  <line x1="475" y1="500" x2="475" y2="568" stroke="#495057" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="645" y1="500" x2="645" y2="568" stroke="#495057" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <line x1="815" y1="500" x2="815" y2="568" stroke="#495057" stroke-width="1.6" marker-end="url(#arrow)"/>
+  <circle cx="618" cy="480" r="10" fill="#343a40"/>
+  <text x="618" y="484.5" font-size="12" font-weight="700" text-anchor="middle" fill="#ffffff">3</text>
+  <text x="657" y="484" font-size="12" fill="#495057">the service uses</text>
+
+  <g font-size="12" text-anchor="middle" fill="#495057">
+    <rect x="420" y="520" width="110" height="20" fill="#f8f9fb"/>
+    <text x="475" y="534">asks for a bucket</text>
+    <rect x="592" y="520" width="106" height="20" fill="#f8f9fb"/>
+    <text x="645" y="534">gets its secrets</text>
+    <rect x="732" y="520" width="166" height="20" fill="#f8f9fb"/>
+    <text x="815" y="534">sends metrics, logs, traces</text>
+  </g>
+
+  <!-- storage -->
+  <rect x="395" y="570" width="160" height="112" rx="10" fill="#eaf2ff" stroke="#3b6fd4" stroke-width="1.5"/>
+  <text x="475" y="597" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4fb0">Storage</text>
+  <text font-size="14" text-anchor="middle" fill="#212529">
+    <tspan x="475" y="620">Crossplane</tspan>
+    <tspan x="475" y="639">MinIO (S3 on AWS)</tspan>
+  </text>
+  <text x="475" y="664" font-size="12" text-anchor="middle" fill="#5c6670">A bucket on request</text>
+
+  <!-- secrets -->
+  <rect x="565" y="570" width="160" height="112" rx="10" fill="#eaf2ff" stroke="#3b6fd4" stroke-width="1.5"/>
+  <text x="645" y="597" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4fb0">Secrets</text>
+  <text font-size="14" text-anchor="middle" fill="#212529">
+    <tspan x="645" y="620">Vault</tspan>
+    <tspan x="645" y="639">External Secrets</tspan>
+  </text>
+  <text x="645" y="664" font-size="12" text-anchor="middle" fill="#5c6670">Never stored in Git</text>
+
+  <!-- visibility -->
+  <rect x="735" y="570" width="160" height="112" rx="10" fill="#eaf2ff" stroke="#3b6fd4" stroke-width="1.5"/>
+  <text x="815" y="597" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4fb0">Visibility</text>
+  <text font-size="14" text-anchor="middle" fill="#212529">
+    <tspan x="815" y="620">Prometheus · Grafana</tspan>
+    <tspan x="815" y="639">Loki · Tempo</tspan>
+  </text>
+  <text x="815" y="664" font-size="12" text-anchor="middle" fill="#5c6670">Dashboards and alerts</text>
+</svg>

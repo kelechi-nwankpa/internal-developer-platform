@@ -4,92 +4,31 @@
 
 This opens up the single "platform" box from [1. The big picture](01-big-picture.md). It shows the laptop cluster, which runs every part.
 
-```mermaid
-flowchart TB
-    git[("Git<br/>the wanted state")]
-    visitor(["Visitor"])
-
-    subgraph cluster ["One Kubernetes cluster"]
-        direction TB
-
-        subgraph delivery ["Delivery"]
-            argocd["ArgoCD"]
-        end
-
-        subgraph door ["Front door"]
-            gateway["Gateway<br/>(Envoy Gateway)"]
-            certs["cert-manager"]
-            dns["external-dns"]
-        end
-
-        subgraph work ["What developers get"]
-            portal["Backstage portal"]
-            service["A service<br/>(platform-hello)"]
-        end
-
-        subgraph storage ["Self-service storage"]
-            crossplane["Crossplane"]
-            minio["MinIO<br/>(S3 on AWS)"]
-        end
-
-        subgraph secrets ["Secrets"]
-            eso["External Secrets"]
-            vault["Vault"]
-        end
-
-        subgraph watch ["Visibility"]
-            metrics["Prometheus<br/>Alertmanager"]
-            logs["Loki + Tempo"]
-            grafana["Grafana"]
-        end
-
-        subgraph guard ["Guardrails"]
-            kyverno["Kyverno"]
-            netpol["Network policies"]
-        end
-    end
-
-    git -. "read by" .-> argocd
-    argocd == "installs and repairs<br/>everything in the cluster" ==> work
-
-    visitor -- "HTTPS" --> gateway
-    gateway -- "routes to" --> service
-    certs -- "certificate" --> gateway
-    dns -- "DNS name" --> gateway
-
-    service -- "asks for a bucket" --> crossplane
-    crossplane -- "creates" --> minio
-    service -- "reads and writes files" --> minio
-
-    eso -- "copies secrets from" --> vault
-    eso -- "hands secrets to" --> work
-
-    service -- "metrics, logs, traces" --> watch
-    metrics --> grafana
-    logs --> grafana
-
-    kyverno -- "checks every pod" --> work
-```
+![What runs in the cluster: a request enters through the front door, reaches a service, and the service uses storage, secrets and visibility. Delivery and guardrails act on all of them.](img/02-inside-the-cluster.svg)
 
 ## How to read it
 
-Each inner box is a group of parts that do one job together. Start at the service in the middle and follow its arrows: that is everything a service needs from the platform.
+There are seven groups. Each one is a set of parts that do one job together.
+
+- **The centre column is the path of a request.** Follow the numbers: a visitor's request comes in through the front door (1), is routed to a service (2), and the service uses storage, secrets and visibility (3).
+- **The two side columns act on everything in the centre.** Delivery installs and repairs every part from Git. Guardrails check every pod before it starts.
+
+An arrow means "uses" or "acts on", and points at the thing being used.
 
 | Group | Parts | Namespace | Job in one line |
 |---|---|---|---|
 | **Delivery** | ArgoCD | `argocd` | Reads Git and makes the cluster match it |
 | **Front door** | Envoy Gateway, the shared gateway, cert-manager, external-dns | `envoy-gateway-system`, `gateway`, `cert-manager`, `external-dns` | One HTTPS entrance for every service |
 | **What developers get** | Backstage portal, each service | `backstage`, one namespace per service | The portal they use and the services they own |
-| **Self-service storage** | Crossplane, MinIO | `crossplane-system`, `minio` | Turns "I want a bucket" into a real bucket |
+| **Storage** | Crossplane, MinIO | `crossplane-system`, `minio` | Turns "I want a bucket" into a real bucket |
 | **Secrets** | Vault, External Secrets | `vault`, `external-secrets` | Keeps secrets out of Git and delivers them to pods |
 | **Visibility** | Prometheus, Alertmanager, Grafana, Loki, Tempo, and the collectors that feed them | `monitoring`, `observability` | Shows how every service is doing, and emails critical alerts |
 | **Guardrails** | Kyverno, network policies | `kyverno` | Refuses unsafe pods and limits who can talk to whom |
 
-## Three things the picture simplifies
+## Two things the picture simplifies
 
-- **ArgoCD installs everything, not only the portal and the services.** Its arrow points at one group to keep the picture readable. Every box in the cluster, including the other platform parts, comes from Git through ArgoCD.
-- **Secrets go wherever they are asked for.** The arrow points at the developers' group, but the portal, MinIO, the log and trace tools and the alert email all get their secrets the same way.
-- **Kyverno checks every pod in the cluster**, platform parts included.
+- **Each box is several tools.** The table above gives each one its namespace.
+- **Platform parts use each other too.** The portal, MinIO, the log and trace tools and the alert email all get their secrets from the secrets group, and Prometheus watches every group. Only the service's arrows are drawn.
 
 ## The same picture on AWS
 
@@ -99,7 +38,7 @@ On AWS the cluster runs a smaller slice. The groups stay the same; some parts ar
 |---|---|---|
 | Delivery | ArgoCD | ArgoCD |
 | Front door | Envoy Gateway, self-signed certificate | Envoy Gateway behind an AWS load balancer, Let's Encrypt certificate, DNS records in Route 53 |
-| Self-service storage | Crossplane makes buckets in MinIO | Crossplane makes S3 buckets and the IAM role to reach them |
+| Storage | Crossplane makes buckets in MinIO | Crossplane makes S3 buckets and the IAM role to reach them |
 | What developers get | Portal and services | One service (`platform-hello`) |
 | Secrets | Vault and External Secrets | Not installed: services reach AWS through IAM roles, with no stored keys |
 | Visibility | Full stack | Not installed |

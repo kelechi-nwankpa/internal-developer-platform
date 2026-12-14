@@ -1,0 +1,118 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 720" width="1320" height="720" role="img" aria-labelledby="t d" font-family="-apple-system, 'Segoe UI', Helvetica, Arial, sans-serif">
+  <title id="t">The big picture</title>
+  <desc id="d">A developer fills in a form in the portal and pushes code to GitHub. A platform engineer commits platform changes to GitHub. The platform reads GitHub, deploys the developers' services, and uses AWS, Let's Encrypt and email. A visitor reaches a service over HTTPS.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0 0 L10 5 L0 10 z" fill="#495057"/>
+    </marker>
+  </defs>
+
+  <rect width="1320" height="720" fill="#ffffff"/>
+
+  <!-- heading -->
+  <text x="40" y="46" font-size="22" font-weight="700" fill="#212529">The big picture</text>
+  <text x="40" y="70" font-size="14" fill="#5c6670">People work in the portal and in GitHub. The platform reads GitHub and does the rest.</text>
+
+  <!-- column headings -->
+  <g font-size="11" font-weight="700" letter-spacing="1" fill="#6c757d">
+    <text x="40" y="118">PEOPLE</text>
+    <text x="350" y="118">WHERE CHANGES ARE MADE</text>
+    <text x="710" y="118">THE PLATFORM</text>
+    <text x="1090" y="118">OUTSIDE SERVICES IT USES</text>
+  </g>
+
+  <!-- people -->
+  <rect x="40" y="180" width="170" height="56" rx="28" fill="#f1f3f5" stroke="#868e96" stroke-width="1.5"/>
+  <text x="125" y="204" font-size="14" font-weight="700" text-anchor="middle" fill="#212529">Developer</text>
+  <text x="125" y="222" font-size="12" text-anchor="middle" fill="#5c6670">wants a new service</text>
+
+  <rect x="40" y="400" width="170" height="56" rx="28" fill="#f1f3f5" stroke="#868e96" stroke-width="1.5"/>
+  <text x="125" y="424" font-size="14" font-weight="700" text-anchor="middle" fill="#212529">Platform engineer</text>
+  <text x="125" y="442" font-size="12" text-anchor="middle" fill="#5c6670">runs the platform</text>
+
+  <!-- github -->
+  <rect x="350" y="290" width="250" height="250" rx="12" fill="#f1f3f5" stroke="#868e96" stroke-width="1.5"/>
+  <text x="370" y="318" font-size="15" font-weight="700" fill="#212529">GitHub</text>
+  <g>
+    <rect x="366" y="334" width="218" height="56" rx="8" fill="#ffffff" stroke="#ced4da" stroke-width="1.2"/>
+    <text x="475" y="357" font-size="14" text-anchor="middle" fill="#212529">Repositories</text>
+    <text x="475" y="376" font-size="12" text-anchor="middle" fill="#5c6670">code and the wanted state</text>
+    <rect x="366" y="400" width="218" height="56" rx="8" fill="#ffffff" stroke="#ced4da" stroke-width="1.2"/>
+    <text x="475" y="423" font-size="14" text-anchor="middle" fill="#212529">Pipelines</text>
+    <text x="475" y="442" font-size="12" text-anchor="middle" fill="#5c6670">test, build, scan, sign</text>
+    <rect x="366" y="466" width="218" height="56" rx="8" fill="#ffffff" stroke="#ced4da" stroke-width="1.2"/>
+    <text x="475" y="489" font-size="14" text-anchor="middle" fill="#212529">Container registry</text>
+    <text x="475" y="508" font-size="12" text-anchor="middle" fill="#5c6670">built images</text>
+  </g>
+
+  <!-- platform -->
+  <rect x="710" y="134" width="300" height="470" rx="14" fill="#f8f9fb" stroke="#adb5bd" stroke-width="1.5"/>
+  <text x="728" y="160" font-size="11" font-weight="700" letter-spacing="1" fill="#6c757d">ONE KUBERNETES CLUSTER</text>
+
+  <rect x="735" y="176" width="250" height="70" rx="10" fill="#eaf2ff" stroke="#3b6fd4" stroke-width="1.5"/>
+  <text x="860" y="206" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4fb0">Backstage portal</text>
+  <text x="860" y="227" font-size="12" text-anchor="middle" fill="#5c6670">catalogue and create form</text>
+
+  <rect x="735" y="330" width="250" height="90" rx="10" fill="#eaf2ff" stroke="#3b6fd4" stroke-width="1.5"/>
+  <text x="860" y="360" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4fb0">Platform components</text>
+  <text font-size="12" text-anchor="middle" fill="#5c6670">
+    <tspan x="860" y="382">delivery, secrets, storage,</tspan>
+    <tspan x="860" y="399">front door, monitoring, policy</tspan>
+  </text>
+
+  <rect x="735" y="500" width="250" height="70" rx="10" fill="#eaf2ff" stroke="#3b6fd4" stroke-width="1.5"/>
+  <text x="860" y="530" font-size="15" font-weight="700" text-anchor="middle" fill="#1f4fb0">Developers' services</text>
+  <text x="860" y="551" font-size="12" text-anchor="middle" fill="#5c6670">what the platform runs</text>
+
+  <!-- outside services -->
+  <g>
+    <rect x="1090" y="270" width="190" height="60" rx="10" fill="#f1f3f5" stroke="#868e96" stroke-width="1.5"/>
+    <text x="1185" y="295" font-size="14" font-weight="700" text-anchor="middle" fill="#212529">AWS (sessions only)</text>
+    <text x="1185" y="314" font-size="12" text-anchor="middle" fill="#5c6670">cluster, S3 buckets, DNS</text>
+    <rect x="1090" y="345" width="190" height="60" rx="10" fill="#f1f3f5" stroke="#868e96" stroke-width="1.5"/>
+    <text x="1185" y="370" font-size="14" font-weight="700" text-anchor="middle" fill="#212529">Let's Encrypt</text>
+    <text x="1185" y="389" font-size="12" text-anchor="middle" fill="#5c6670">HTTPS certificates</text>
+    <rect x="1090" y="420" width="190" height="60" rx="10" fill="#f1f3f5" stroke="#868e96" stroke-width="1.5"/>
+    <text x="1185" y="445" font-size="14" font-weight="700" text-anchor="middle" fill="#212529">Email</text>
+    <text x="1185" y="464" font-size="12" text-anchor="middle" fill="#5c6670">critical alerts to a person</text>
+  </g>
+
+  <!-- visitor -->
+  <rect x="775" y="648" width="170" height="40" rx="20" fill="#f1f3f5" stroke="#868e96" stroke-width="1.5"/>
+  <text x="860" y="673" font-size="14" font-weight="700" text-anchor="middle" fill="#212529">Visitor</text>
+
+  <!-- arrows -->
+  <g fill="none" stroke="#495057" stroke-width="1.6">
+    <!-- developer to portal -->
+    <path d="M210 208 H733" marker-end="url(#arrow)"/>
+    <!-- developer to github -->
+    <path d="M125 236 V340 H348" marker-end="url(#arrow)"/>
+    <!-- engineer to github -->
+    <path d="M210 428 H348" marker-end="url(#arrow)"/>
+    <!-- portal to github -->
+    <path d="M770 246 V310 H602" marker-end="url(#arrow)"/>
+    <!-- components to github -->
+    <path d="M735 375 H602" marker-end="url(#arrow)"/>
+    <!-- components to services -->
+    <path d="M860 420 V498" marker-end="url(#arrow)"/>
+    <!-- components to outside -->
+    <path d="M985 375 H1050 M1050 300 V450"/>
+    <path d="M1050 300 H1088" marker-end="url(#arrow)"/>
+    <path d="M1050 375 H1088" marker-end="url(#arrow)"/>
+    <path d="M1050 450 H1088" marker-end="url(#arrow)"/>
+    <!-- visitor to services -->
+    <path d="M860 648 V572" marker-end="url(#arrow)"/>
+  </g>
+
+  <!-- arrow labels -->
+  <g font-size="12" fill="#495057">
+    <text x="460" y="199" text-anchor="middle">fills in the form</text>
+    <text x="236" y="331" text-anchor="middle">pushes code</text>
+    <text text-anchor="middle"><tspan x="280" y="404">commits platform</tspan><tspan x="280" y="419">changes</tspan></text>
+    <text text-anchor="middle"><tspan x="656" y="286">creates repository,</tspan><tspan x="656" y="301">opens pull request</tspan></text>
+    <text text-anchor="middle"><tspan x="656" y="351">reads wanted state,</tspan><tspan x="656" y="366">pulls images</tspan></text>
+    <text x="872" y="463">deploys and watches</text>
+    <text x="1030" y="366" text-anchor="middle">uses</text>
+    <text x="872" y="626">HTTPS</text>
+  </g>
+</svg>

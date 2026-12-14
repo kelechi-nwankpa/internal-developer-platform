@@ -7,15 +7,14 @@ This directory holds the durable architecture artefacts:
 - **Sequence diagrams** — key flows (e.g. "developer clicks Create Service", "GitOps sync", "on-call debugs a failed pod").
 - **Infra diagrams** — AWS-level topology (VPC, subnets, EKS, RDS, Route53).
 
-## Diagram-as-code
+## How the diagrams are made
 
-Diagrams should be stored **as text** (Mermaid, PlantUML, D2, or `diagrams.py`) — not as binary PNGs alone. Reasons:
+Every diagram is **text in Git**, so a change to a picture is a reviewable diff. Two formats are used:
 
-- Reviewable in PRs (a picture change becomes a diff).
-- Versionable — the diagram evolves with the code.
-- Reproducible — anyone can regenerate the rendered image.
+- **Hand-written SVG** in [`img/`](img/), for diagrams where the arrangement carries the meaning (1 and 2). The layout is chosen by hand, because an automatic layout tool gave pictures with crossing lines that were hard to read.
+- **Mermaid** inside the Markdown file, for step-by-step diagrams (3), where the tool's layout is already clear.
 
-Rendered PNG/SVG copies are checked in alongside the source so GitHub renders them in the README without a build step.
+No exported PNG copies are kept: GitHub renders both formats directly, and a second copy would drift from the first.
 
 ## Contents (grows per phase)
 
@@ -23,6 +22,7 @@ Rendered PNG/SVG copies are checked in alongside the source so GitHub renders th
 |---|---|---|
 | [01-big-picture.md](01-big-picture.md) | Phase 10 | What the platform is, who uses it, and what it connects to |
 | [02-inside-the-cluster.md](02-inside-the-cluster.md) | Phase 10 | The parts inside the cluster, grouped by job, on the laptop and on AWS |
+| [03-form-to-live.md](03-form-to-live.md) | Phase 10 | The steps, in order, from the create form to a live service |
 
 ## References
 
