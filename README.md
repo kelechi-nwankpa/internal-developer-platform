@@ -1,156 +1,169 @@
 # Internal Developer Platform (IDP)
 
-> Self-service platform that turns "provision a new production-ready microservice" from a 2-day ticket into a 10-minute form.
+> A developer fills in one form and gets a running, monitored, HTTPS-served service with its own storage. No ticket to the platform team.
 
-![status](https://img.shields.io/badge/status-in%20development-orange)
+![status](https://img.shields.io/badge/status-9%20of%2010%20phases%20shipped-brightgreen)
 ![license](https://img.shields.io/badge/license-MIT-blue)
-![node](https://img.shields.io/badge/node-22-brightgreen)
-![aws](https://img.shields.io/badge/cloud-AWS-orange)
-![kubernetes](https://img.shields.io/badge/runtime-Kubernetes-326CE5)
+![kubernetes](https://img.shields.io/badge/runtime-Kubernetes%20(kind%20%2B%20EKS)-326CE5)
+![aws spend](https://img.shields.io/badge/total%20AWS%20spend-%2428.02-orange)
 
 ---
 
-## The problem
+## What it does
 
-In fast-growing engineering orgs, standing up a new microservice takes **1–3 days of platform-team toil per service**: repo bootstrap, cloud infra, Kubernetes namespace, CI/CD, DNS, TLS, database, secrets, dashboards. Every setup is a snowflake, security controls drift, and the platform team becomes the bottleneck.
+Setting up a new microservice by hand usually takes one to three days: a repository, a build pipeline, Kubernetes files, DNS, a certificate, storage, secrets and dashboards. Each setup ends up slightly different, and the platform team becomes the bottleneck.
 
-## The solution
+This platform turns that into a form:
 
-A **developer portal** ([Backstage](https://backstage.io)) backed by a **GitOps-driven Kubernetes platform** ([Amazon EKS](https://aws.amazon.com/eks/) + [ArgoCD](https://argo-cd.readthedocs.io/) + [Crossplane](https://www.crossplane.io/)) that provisions everything above in ~10 minutes from a single form — with security, observability, and cost controls **built-in by default**.
+1. A developer opens the portal ([Backstage](https://backstage.io)) and fills in five fields.
+2. About 15 seconds later they have a GitHub repository with a working service, tests, a Dockerfile and a pipeline, plus a pull request that asks the platform to run it.
+3. A person merges the pull request. That merge is the approval to deploy.
+4. The platform does the rest: builds and scans the image, deploys it, creates its storage bucket, issues its HTTPS certificate, publishes its DNS name, and starts collecting its metrics, logs and traces.
 
-## Headline targets
+## Results
 
-| Metric | Manual baseline | With this platform |
-|---|---|---|
-| New service onboarding | ~2 days | ~10 minutes |
-| Compliance coverage of new services | ~60% | 100% (by construction) |
-| Platform-team throughput | 1× | 3–5× |
-| Time to first production deploy | days | minutes |
+These are measured on this project, not targets.
 
-> Numbers reflect **design targets**, not measured results. This project is an educational build; the metrics are grounded in industry benchmarks (e.g. Puppet's *State of Platform Engineering*) and will be re-measured after Phase 10.
+| What | Result |
+|---|---|
+| Form submitted → repository and deploy request exist | About 15 seconds |
+| `git push` → new version running, scanned and signed | About 3 minutes |
+| Empty AWS account → service answering on a real HTTPS address | 45 minutes, first attempt |
+| Cost of that 98-minute AWS session | $0.83 |
+| Total AWS spend for the whole project | $28.02, against a hard cap of $40 |
+| Cost to develop on a laptop | $0 |
+| Decisions written down with their reasons | 41 [decision records](docs/adr/) |
+
+The "one to three days by hand" baseline is an industry estimate, not something measured here.
 
 ---
 
-## Architecture (high-level)
+## How it works
 
-```text
-Developer ──► Backstage Portal ──► GitHub ──► GitHub Actions ──► ECR
-                     │                              │
-                     ├──► Kubernetes API            └──► PR to GitOps repo
-                     │        ▲                              │
-                     └──► ArgoCD ◄── (reconciles) ───────────┘
-                              │
-                              ├──► Crossplane ──► AWS (RDS, S3, IAM, Secrets)
-                              ├──► ExternalDNS ──► Route53
-                              ├──► cert-manager ──► ACM / Let's Encrypt
-                              ├──► External Secrets ──► AWS Secrets Manager
-                              └──► App workloads on EKS
+```mermaid
+flowchart LR
+    DEV([Developer]) --> BS[Backstage<br/>form]
+    BS --> GH[GitHub<br/>new repo + pull request]
+    GH --> CI[Pipeline<br/>test, build, scan, sign]
+    CI --> GIT[(Git<br/>the wanted state)]
+    GIT --> ARGO[ArgoCD<br/>reads Git, applies it]
+    ARGO --> K8S[Kubernetes<br/>kind or EKS]
+    K8S --> OUT[Running service<br/>bucket, HTTPS, DNS, dashboards]
 ```
 
-Full diagrams: **[docs/architecture/](docs/architecture/)** • Rationale for every choice: **[docs/adr/](docs/adr/)**.
+One rule holds the design together: **nothing is changed by hand. A change is a commit.**
 
-### The two-plane mental model
+Git holds what is wanted. [ArgoCD](https://argo-cd.readthedocs.io/) keeps comparing the cluster with Git and fixes any difference, so a manual edit to a running service is put back within minutes. Every other component works the same way for its own area:
 
-- **Control plane** — Backstage, ArgoCD, Crossplane, GitHub Actions. Manages platform state.
-- **Data plane** — Application pods, RDS instances, S3 buckets, DNS records. *Is* platform state.
-
-The control plane never mutates the data plane directly; it writes to Git, and GitOps reconciles reality → Git.
-
----
-
-## Tech stack
-
-| Layer | Choice | Why (short) — full rationale in ADRs |
+| Component | You ask for | It keeps true |
 |---|---|---|
-| Portal | **Backstage** | Industry-standard open developer portal; huge plugin ecosystem |
-| IaC — baseline | **AWS CDK** (TypeScript) | Real code with types + tests, strong AWS integration |
-| IaC — per-service | **Crossplane** | K8s-native infra API — devs get CRs, not CloudFormation permissions |
-| Runtime | **Amazon EKS** | Managed control plane, IRSA for pod-level IAM, multi-AZ |
-| GitOps CD | **ArgoCD** | Pull-based, mature UI, app-of-apps pattern |
-| CI | **GitHub Actions** | Free tier, native to GitHub OAuth we already need |
-| Secrets | **AWS Secrets Manager** + **External Secrets Operator** | Managed rotation, KMS-encrypted, K8s-native binding |
-| Observability | **Prometheus / Grafana / Loki / Tempo / OpenTelemetry** | Open, self-hostable, industry-standard |
-| Policy | **Kyverno** | Simpler YAML policies than OPA/Rego |
-| Supply chain | **cosign** (Sigstore) + **syft** (SBOM) | Modern image signing + SBOM generation |
+| ArgoCD | Files in Git | The cluster matches those files |
+| [Crossplane](https://www.crossplane.io/) | "A bucket for this service" | The bucket and its access exist |
+| cert-manager | "HTTPS for this address" | A valid certificate, renewed in time |
+| external-dns | A route with a hostname | The DNS record |
+| External Secrets | "The password at this Vault path" | A Kubernetes Secret with that value |
+| Kyverno | Safety rules | Pods that break them are refused |
+
+The same manifests run in two places:
+
+- **On a laptop** in a [kind](https://kind.sigs.k8s.io/) cluster: the full platform, 28 applications, at no cost. Buckets are made in MinIO.
+- **On AWS** in EKS on Fargate: a smaller slice of 10 applications for short sessions. Buckets are real S3 buckets, and services reach them through IAM roles, with no stored keys.
+
+A developer's request for a bucket is identical in both.
 
 ---
+
+## What is built
+
+| Area | What exists | Tools |
+|---|---|---|
+| Portal | Service catalogue and a "create a service" form | Backstage, GitHub OAuth, GitHub App |
+| Template | One starter: a Node.js service with tests, health checks, tracing and a bucket | Backstage Scaffolder, Fastify |
+| Pipeline | One shared workflow every service calls: test, build for two processor types, scan, sign, record the new version in Git | GitHub Actions, Trivy, cosign |
+| Delivery | Everything in the cluster comes from Git | ArgoCD (app-of-apps) |
+| Self-service storage | A bucket per service, on a laptop or on AWS, from one request | Crossplane, MinIO, S3 |
+| Front door | One shared gateway, HTTPS for every service | Gateway API, Envoy Gateway, cert-manager, external-dns |
+| Secrets | Kept in Vault, copied into the cluster on demand, never in Git | Vault, External Secrets Operator |
+| Visibility | Metrics, logs and traces, linked together; critical alerts emailed | Prometheus, Grafana, Loki, Tempo, OpenTelemetry |
+| Guardrails | Six cluster policies; network rules; no `:latest` images | Kyverno, NetworkPolicy |
+| AWS base | Network, cluster, registry, DNS, keys and roles, as tested code | AWS CDK (TypeScript), cdk-nag |
+| Cost control | Budget alarms, a pre-deploy check that refuses to exceed the cap, an automatic teardown timer, a post-teardown audit | AWS Budgets, Lambda |
+| Operations | Five [runbooks](docs/runbooks/), including a rehearsed secrets restore | |
+
+## What went wrong, and what changed
+
+The first AWS phase cost **$27.17 against a $5 to $15 projection**. The cluster ran on a Kubernetes version in extended support, which adds $0.50 an hour, and nobody read the final bill.
+
+That mistake shaped the rest of the project:
+
+- All development moved to a local cluster.
+- `make aws-up` now refuses to deploy if the Kubernetes version is out of standard support or the session would not fit under the cap.
+- A timer inside AWS deletes the session's resources after 4 hours, whether or not anyone remembers.
+- `make aws-down` tears down in order and then audits the account for anything still billing.
+
+The next AWS session cost $0.83. The full account is in [docs/COST.md](docs/COST.md).
+
+## Known limits
+
+- **Image signatures are created but not yet checked** when a pod starts.
+- **One template and one resource type.** Node.js services and buckets only; no database yet.
+- **The AWS slice is partial.** It runs the delivery path, the gateway and one service. The portal and the monitoring stack run on the laptop cluster only.
+- **AWS is session-only.** Nothing runs there between sessions, by design.
+
+---
+
+## Run it yourself
+
+You need Docker Desktop, `kind`, `kubectl` and Node.js 22. No AWS account is needed.
+
+```bash
+make bootstrap              # install the commit checks, verify tool versions
+make kind-up                # create the local cluster
+make argocd-install         # install ArgoCD
+make argocd-bootstrap-root  # hand the rest of the platform to ArgoCD
+```
+
+ArgoCD then installs everything else from this repository. Two steps stay manual on purpose, because they involve secrets that are never stored in Git: unsealing Vault and entering the secret values. Both are in the rebuild section of [docs/runbooks/kind-recovery.md](docs/runbooks/kind-recovery.md).
+
+Run `make help` for every command. A session on AWS is described step by step in [docs/runbooks/eks-session.md](docs/runbooks/eks-session.md).
 
 ## Repository layout
 
 ```text
-internal-developer-platform/
-├── infra/          # AWS CDK — VPC, EKS cluster, ECR, Route53, KMS, IAM baseline (Phase 1+)
-├── platform/       # In-cluster components — ArgoCD, Crossplane, observability, security (Phases 2–4, 8)
-├── portal/         # Backstage app + custom plugins (Phase 5+)
-├── templates/      # Golden path software templates (Phase 6+)
-├── docs/
-│   ├── architecture/   # C4 diagrams, sequence diagrams
-│   ├── adr/            # Architecture Decision Records
-│   ├── runbooks/       # Ops procedures
-│   ├── phases/         # Phase-by-phase build log
-│   └── COST.md         # Projected + actual AWS spend
-├── .github/        # CI workflows, PR/issue templates, CODEOWNERS
-├── CLAUDE.md       # AI collaborator instructions
-├── Makefile        # `make bootstrap`, `make lint`, `make aws-up`, `make aws-down`
-└── README.md       # (this file)
+infra/       AWS base as CDK code: network, cluster, registry, DNS, keys, roles
+platform/    Everything that runs inside the cluster, as ArgoCD applications
+portal/      The Backstage app
+templates/   The starter template for new services
+catalog/     Catalogue entries for the platform itself
+scripts/     Deploy, teardown and audit scripts, with their tests
+docs/        Decisions, runbooks, phase logs, cost
 ```
-
----
-
-## Cost transparency
-
-This project is **designed to be operable on ~$15–30 total AWS spend during development**, with a documented **~$200/month production footprint**. All development defaults to a **local `kind` cluster**; AWS resources are opt-in per session and torn down at the end of each session.
-
-Detailed projected + actual spend per phase: **[docs/COST.md](docs/COST.md)**.
-
----
-
-## Status & roadmap
-
-Currently in **Phase 0 — Foundations & docs**. Progress log: **[docs/phases/](docs/phases/)**.
-
-<details>
-<summary>Full 10-phase roadmap</summary>
-
-| Phase | Ships | Status |
-|---|---|---|
-| 0 | Repo scaffolding, ADRs, guardrails | 🔄 in progress |
-| 1 | AWS baseline via CDK (VPC, EKS, ECR, Route53, KMS) | ⏳ |
-| 2 | Cluster add-ons (ArgoCD, cert-manager, ESO, ExternalDNS, ingress) | ⏳ |
-| 3 | Observability stack (Prometheus, Grafana, Loki, Tempo, OTel) | ⏳ |
-| 4 | Crossplane + AWS provider + compositions | ⏳ |
-| 5 | Backstage MVP (GitHub OAuth, K8s + ArgoCD plugins) | ⏳ |
-| 6 | Golden path template — first end-to-end demo | ⏳ |
-| 7 | CI/CD golden pipeline (SAST, image scan, sign, SBOM) | ⏳ |
-| 8 | Security hardening (Kyverno, IRSA, NetworkPolicies) | ⏳ |
-| 9 | Cost, DR, ops (Kubecost, backups, runbooks, chaos) | ⏳ |
-| 10 | Polish for showcase (demo video, blog, LinkedIn, YouTube) | ⏳ |
-
-</details>
-
----
-
-## Quickstart
-
-Coming in **Phase 1**. Until then, this repo is a documentation scaffold. You can already:
-
-```bash
-# Verify dev environment matches project pins
-node --version   # should match .nvmrc (v22.x)
-```
-
----
 
 ## Documentation
 
-- **[Architecture](docs/architecture/)** — diagrams and design docs
-- **[ADRs](docs/adr/)** — every non-obvious decision, with rationale
-- **[Runbooks](docs/runbooks/)** — how to operate the platform
-- **[Phase log](docs/phases/)** — what we built in each phase
-- **[Cost](docs/COST.md)** — spend tracking
-- **[AI collaborator guide](CLAUDE.md)** — for future Claude / AI sessions
+| If you want to know | Read |
+|---|---|
+| Why a tool or design was chosen | [docs/adr/](docs/adr/) |
+| How each part was built, and what broke on the way | [docs/phases/](docs/phases/) |
+| What to do when something fails | [docs/runbooks/](docs/runbooks/) |
+| What it cost | [docs/COST.md](docs/COST.md) |
+| Proof of the AWS session | [docs/phases/phase-9-evidence/](docs/phases/phase-9-evidence/) |
 
----
+## Roadmap
+
+| Phase | Ships | Status |
+|---|---|---|
+| 0 | Repository, decision records, guardrails | Shipped |
+| 1 | AWS base in CDK | Shipped |
+| 2 | ArgoCD, certificates, secrets, DNS | Shipped |
+| 3 | Metrics, logs and traces | Shipped |
+| 4 | Crossplane and the first self-service resource | Shipped |
+| 5 | Backstage portal and the create form | Shipped |
+| 6 | Starter template and the first real service | Shipped |
+| 7 | Shared build pipeline | Shipped |
+| 8 | Security hardening | Shipped |
+| 9 | Live run on EKS, cost controls, recovery | Shipped |
+| 10 | Polish for showcase | In progress |
 
 ## License
 
