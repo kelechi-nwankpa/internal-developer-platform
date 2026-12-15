@@ -52,6 +52,20 @@ kubectl -n vault exec -it vault-0 -- vault operator unseal
 # Progress shows 1/3, 2/3, 3/3 → Sealed: false
 ```
 
+**Use the keys from the most recent `vault operator init`.** Every init makes a new set of five keys, and the older sets stop working. An older key is accepted at the prompt, and the failure only shows on the third one:
+
+```text
+failed to decrypt keys from storage ... cipher: message authentication failed
+```
+
+That message means "wrong set of keys", not "damaged data". To see which init the running Vault belongs to, look at the date of its seal file and use the password manager entry saved on that date:
+
+```bash
+kubectl -n vault exec vault-0 -- ls -l --full-time /vault/data/core/_seal-config
+```
+
+For the current cluster that date is **29 October 2026**. Update this line after any re-init (Failure Mode 4, Step 4).
+
 Verify:
 
 ```bash

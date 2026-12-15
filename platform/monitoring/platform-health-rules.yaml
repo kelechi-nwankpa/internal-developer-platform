@@ -66,6 +66,65 @@ spec:
               logs corrupt (2026-11-21 incident). Prune now:
               `docker exec idp-control-plane crictl rmi --prune`.
 
+    # ── Node memory ───────────────────────────────────────────────────
+    # Added after the 2026-12-14 incident: the node ran out of memory,
+    # swap filled, health checks timed out and pods restarted in a storm
+    # (ArgoCD's controller was killed 198 times). Nobody was told.
+    #
+    # WHY two different signals instead of one "memory % used" rule:
+    #   - Swap fills FIRST and stays full for days before anything breaks,
+    #     so it is the early warning.
+    #   - "Stalled" is the kernel's own measure (PSI) of the share of time
+    #     every process was stuck waiting for memory. It says "this is
+    #     hurting now", which a percentage cannot: 88% used was the bad
+    #     day, 77% is a normal one, too close to separate safely.
+    #
+    # Thresholds come from that incident: swap averaged 99.9% the day
+    # before; stalled time was 9-42% in the bad hours and under 3% after
+    # the restart.
+    #
+    # KNOWN LIMIT: Prometheus runs on the node it is watching, and it was
+    # itself restarting during the incident. That is why the warning is
+    # set to fire long before the critical one.
+    #
+    # max by (instance): drops the node-exporter pod name, so a restart
+    # of that pod does not reset the "for" timer.
+    # A node without swap divides by zero, gives no result and stays quiet.
+    - name: platform-node-memory
+      rules:
+        - alert: NodeSwapAlmostFull
+          expr: |-
+            100 * (1 -
+              max by (instance) (node_memory_SwapFree_bytes)
+              /
+              max by (instance) (node_memory_SwapTotal_bytes)
+            ) > 90
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Node swap is {{ $value | printf \"%.0f\" }}% full"
+            description: >-
+              Swap on {{ $labels.instance }} has been above 90% for 1h. The
+              node is short of memory and a restart storm is likely within
+              days. Check `docker exec idp-control-plane free -m`, then give
+              Docker Desktop more memory or restart the node at a quiet
+              time. A restart seals Vault (kind-recovery.md, Failure Mode 1).
+        - alert: NodeMemoryStalling
+          expr: |-
+            100 * max by (instance) (rate(node_pressure_memory_stalled_seconds_total[15m])) > 15
+          for: 15m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Node is stalled waiting for memory {{ $value | printf \"%.0f\" }}% of the time"
+            description: >-
+              Every process on {{ $labels.instance }} has been stuck waiting
+              for memory more than 15% of the time for 15m. Health checks
+              time out and pods restart in a storm (2026-12-14 incident).
+              Restart the node: `docker restart idp-control-plane`, then
+              unseal Vault (kind-recovery.md, Failure Mode 1).
+
     # ── Certificates ──────────────────────────────────────────────────
     # cert-manager renews 30 days before expiry (the edge Certificate in
     # platform/gateway/). Being inside 14 days therefore means renewal

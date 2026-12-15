@@ -73,6 +73,77 @@ tests:
         alertname: NodeDiskUsageCritical
         exp_alerts: []
 
+  # ── Memory ────────────────────────────────────────────────────────
+  # M1. Swap 95% full: warning after 1h, not before. Two node-exporter
+  #     pods report the same node and must produce ONE alert.
+  - interval: 1m
+    input_series:
+      - series: 'node_memory_SwapTotal_bytes{instance="n1",pod="exporter-a"}'
+        values: '1000x90'
+      - series: 'node_memory_SwapFree_bytes{instance="n1",pod="exporter-a"}'
+        values: '50x90'
+      - series: 'node_memory_SwapTotal_bytes{instance="n1",pod="exporter-b"}'
+        values: '1000x90'
+      - series: 'node_memory_SwapFree_bytes{instance="n1",pod="exporter-b"}'
+        values: '50x90'
+    alert_rule_test:
+      - eval_time: 59m
+        alertname: NodeSwapAlmostFull
+        exp_alerts: []
+      - eval_time: 61m
+        alertname: NodeSwapAlmostFull
+        exp_alerts:
+          - exp_labels: {severity: warning, instance: n1}
+            exp_annotations:
+              summary: "Node swap is 95% full"
+              description: "Swap on n1 has been above 90% for 1h. The node is short of memory and a restart storm is likely within days. Check `docker exec idp-control-plane free -m`, then give Docker Desktop more memory or restart the node at a quiet time. A restart seals Vault (kind-recovery.md, Failure Mode 1)."
+
+  # M2. Swap half full (a normal day), and a node with no swap at all:
+  #     nothing fires.
+  - interval: 1m
+    input_series:
+      - series: 'node_memory_SwapTotal_bytes{instance="n1"}'
+        values: '1000x90'
+      - series: 'node_memory_SwapFree_bytes{instance="n1"}'
+        values: '500x90'
+      - series: 'node_memory_SwapTotal_bytes{instance="n2"}'
+        values: '0x90'
+      - series: 'node_memory_SwapFree_bytes{instance="n2"}'
+        values: '0x90'
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: NodeSwapAlmostFull
+        exp_alerts: []
+
+  # M3. Stalled 20% of the time (12s in every 60s): critical, but not
+  #     straight away. The 15m rate needs about 11m of data to climb
+  #     past 15%, and then the alert waits its own 15m.
+  - interval: 1m
+    input_series:
+      - series: 'node_pressure_memory_stalled_seconds_total{instance="n1"}'
+        values: '0+12x60'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: NodeMemoryStalling
+        exp_alerts: []
+      - eval_time: 35m
+        alertname: NodeMemoryStalling
+        exp_alerts:
+          - exp_labels: {severity: critical, instance: n1}
+            exp_annotations:
+              summary: "Node is stalled waiting for memory 20% of the time"
+              description: "Every process on n1 has been stuck waiting for memory more than 15% of the time for 15m. Health checks time out and pods restart in a storm (2026-12-14 incident). Restart the node: `docker restart idp-control-plane`, then unseal Vault (kind-recovery.md, Failure Mode 1)."
+
+  # M4. Stalled 3% of the time (the level seen after the restart): quiet.
+  - interval: 1m
+    input_series:
+      - series: 'node_pressure_memory_stalled_seconds_total{instance="n1"}'
+        values: '0+1.8x60'
+    alert_rule_test:
+      - eval_time: 40m
+        alertname: NodeMemoryStalling
+        exp_alerts: []
+
   # ── Certificates ──────────────────────────────────────────────────
   # 4. Expires 10 days after t=0: fires after 1h. (time() starts at 0.)
   - interval: 1m

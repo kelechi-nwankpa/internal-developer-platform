@@ -116,6 +116,8 @@ The next AWS session cost $0.83. The full account is in [docs/COST.md](docs/COST
 
 You need Docker Desktop, `kind`, `kubectl` and Node.js 22. No AWS account is needed.
 
+Give Docker Desktop **at least 12 GB of memory** (Settings → Resources); 16 GB is safer. The full platform uses about 8.5 GB of a 12 GB machine straight after a start. With 12 GB it ran for about three weeks before memory ran out and the node had to be restarted, so 12 GB works but has little room to spare.
+
 ```bash
 make bootstrap              # install the commit checks, verify tool versions
 make kind-up                # create the local cluster
