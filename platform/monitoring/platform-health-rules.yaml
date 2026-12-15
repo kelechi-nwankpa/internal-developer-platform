@@ -5,6 +5,8 @@
 #   - the node disk filled to 100% over weeks and nobody was told
 #   - a certificate could stall on renewal the same way
 #   - Backstage ran on in-memory SQLite for months while Postgres sat idle
+# Later additions: node memory (2026-12-14 incident) and unsigned images
+# (ADR-0042), each explained at its own group below.
 #
 # severity=critical is emailed (alertmanager-config-externalsecret.yaml);
 # severity=warning is visible in the Alertmanager UI only.
@@ -204,3 +206,48 @@ spec:
               pg_up has been 0 or absent for 15m. Check pod
               backstage-postgresql-0 (both containers) and the
               allow-ingress-postgresql-metrics NetworkPolicy.
+
+    # ── Image signatures ──────────────────────────────────────────────
+    # The Kyverno rule verify-image-signatures runs in report-only mode
+    # (ADR-0042), so an unsigned platform image is allowed to start and
+    # only a report is written. A report nobody reads protects nothing:
+    # this alert is what turns "detected" into "a person is told".
+    #
+    # Two halves joined with `or`, because of how counters behave:
+    #   - increase() sees a counter that goes UP;
+    #   - but the first failure CREATES the counter, already at 1, and
+    #     increase() counts that as no change. `unless ... offset` catches
+    #     a counter that exists now and did not exist 30m ago.
+    # Verified on 2026-12-15: after the first real failure, increase()
+    # alone returned 0.
+    #
+    # It fires for 30m after each failure, then clears by itself.
+    #
+    # Known false alarm: if Prometheus was not collecting 30m ago (it was
+    # down, or just restarted) and an old failure counter still exists,
+    # the second half sees "new" and fires once for up to 30m.
+    - name: platform-image-signatures
+      rules:
+        - alert: UnsignedPlatformImage
+          expr: |-
+            sum by (resource_namespace) (
+              increase(kyverno_policy_results_total{policy_name="verify-image-signatures",rule_result="fail"}[30m])
+            ) > 0
+            or
+            sum by (resource_namespace) (
+              kyverno_policy_results_total{policy_name="verify-image-signatures",rule_result="fail"}
+              unless
+              kyverno_policy_results_total{policy_name="verify-image-signatures",rule_result="fail"} offset 30m
+            ) > 0
+          labels:
+            severity: critical
+          annotations:
+            summary: "A platform image without a valid signature started in {{ $labels.resource_namespace }}"
+            description: >-
+              A pod in {{ $labels.resource_namespace }} used an image under
+              ghcr.io/kelechi-* that was not signed by the shared pipeline
+              on main, or whose signature could not be checked. Find it:
+              `kubectl -n {{ $labels.resource_namespace }} get events
+              --field-selector reason=PolicyViolation`. If the node had no
+              internet at that moment the check itself failed; otherwise
+              treat the image as untrusted.

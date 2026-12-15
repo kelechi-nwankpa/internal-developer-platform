@@ -104,6 +104,14 @@ the internet when a pod starts, and this cluster loses its connection
 after the Mac sleeps. In blocking mode a pod that restarts at that
 moment cannot start.
 
+**Outcome of setting 4 (2026-12-15):** the owner chose to stay on
+report-only for the laptop cluster. Proven the same day in a throwaway
+namespace: a signed image passed (the check took 5 seconds), an
+unsigned image in the same registry was reported, and both pods
+started. Because a report nobody reads protects nothing, the alert
+`UnsignedPlatformImage` (emailed) fires on every failed check. Blocking
+remains the intended setting for AWS and is not switched on there.
+
 ## Consequences
 
 - **Positive:** an image that did not come from the shared pipeline on

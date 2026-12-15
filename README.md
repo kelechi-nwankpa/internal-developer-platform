@@ -89,7 +89,7 @@ A developer's request for a bucket is identical in both.
 | Front door | One shared gateway, HTTPS for every service | Gateway API, Envoy Gateway, cert-manager, external-dns |
 | Secrets | Kept in Vault, copied into the cluster on demand, never in Git | Vault, External Secrets Operator |
 | Visibility | Metrics, logs and traces, linked together; critical alerts emailed | Prometheus, Grafana, Loki, Tempo, OpenTelemetry |
-| Guardrails | Six cluster policies; network rules; no `:latest` images | Kyverno, NetworkPolicy |
+| Guardrails | Seven cluster policies, including a check of each platform image's signature; network rules; no `:latest` images | Kyverno, NetworkPolicy |
 | AWS base | Network, cluster, registry, DNS, keys and roles, as tested code | AWS CDK (TypeScript), cdk-nag |
 | Cost control | Budget alarms, a pre-deploy check that refuses to exceed the cap, an automatic teardown timer, a post-teardown audit | AWS Budgets, Lambda |
 | Operations | Five [runbooks](docs/runbooks/), including a rehearsed secrets restore | |
@@ -109,7 +109,7 @@ The next AWS session cost $0.83. The full account is in [docs/COST.md](docs/COST
 
 ## Known limits
 
-- **Image signatures are created but not yet checked** when a pod starts.
+- **Image signatures are checked, but an unsigned image is reported, not refused.** The check needs the internet when a pod starts, and a laptop cluster loses its connection after sleep, so the rule runs in report-only mode and raises an alert. Refusing is the right setting on AWS and is not switched on ([ADR-0042](docs/adr/0042-check-image-signatures-at-admission-with-kyverno.md)).
 - **New service repositories have no branch protection.** The pipeline deploys by committing the new image tag to `main`, which a protected branch rejects. A team would keep protection and let only the pipeline bypass it; that is not built.
 - **A new service's image must be made public by hand.** GitHub makes it private by default in an organisation and offers no command to change it. Until someone presses that button, the cluster cannot download the image.
 - **One template and one resource type.** Node.js services and buckets only; no database yet.

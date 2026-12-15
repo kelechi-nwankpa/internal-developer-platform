@@ -335,3 +335,56 @@ tests:
             exp_annotations:
               summary: "Backstage's Postgres is down or its metrics are missing"
               description: "pg_up has been 0 or absent for 15m. Check pod backstage-postgresql-0 (both containers) and the allow-ingress-postgresql-metrics NetworkPolicy."
+
+  # ── Image signatures ──────────────────────────────────────────────
+  # S1. The first failure ever: the counter APPEARS at minute 9 with
+  #     value 1 (`_x9` is nine empty minutes). Fires straight away,
+  #     clears after 30m.
+  - interval: 1m
+    input_series:
+      - series: 'kyverno_policy_results_total{policy_name="verify-image-signatures",rule_result="fail",resource_namespace="invoice-api",pod="kyverno-a"}'
+        values: '_x9 1x60'
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: UnsignedPlatformImage
+        exp_alerts: []
+      - eval_time: 11m
+        alertname: UnsignedPlatformImage
+        exp_alerts:
+          - exp_labels: {severity: critical, resource_namespace: invoice-api}
+            exp_annotations:
+              summary: "A platform image without a valid signature started in invoice-api"
+              description: "A pod in invoice-api used an image under ghcr.io/kelechi-* that was not signed by the shared pipeline on main, or whose signature could not be checked. Find it: `kubectl -n invoice-api get events --field-selector reason=PolicyViolation`. If the node had no internet at that moment the check itself failed; otherwise treat the image as untrusted."
+      - eval_time: 45m
+        alertname: UnsignedPlatformImage
+        exp_alerts: []
+
+  # S2. A later failure: an existing counter goes from 1 to 2 at
+  #     minute 40. Quiet before, fires after.
+  - interval: 1m
+    input_series:
+      - series: 'kyverno_policy_results_total{policy_name="verify-image-signatures",rule_result="fail",resource_namespace="invoice-api",pod="kyverno-a"}'
+        values: '1x39 2x40'
+    alert_rule_test:
+      - eval_time: 35m
+        alertname: UnsignedPlatformImage
+        exp_alerts: []
+      - eval_time: 42m
+        alertname: UnsignedPlatformImage
+        exp_alerts:
+          - exp_labels: {severity: critical, resource_namespace: invoice-api}
+            exp_annotations:
+              summary: "A platform image without a valid signature started in invoice-api"
+              description: "A pod in invoice-api used an image under ghcr.io/kelechi-* that was not signed by the shared pipeline on main, or whose signature could not be checked. Find it: `kubectl -n invoice-api get events --field-selector reason=PolicyViolation`. If the node had no internet at that moment the check itself failed; otherwise treat the image as untrusted."
+
+  # S3. Signed images passing, and a DIFFERENT rule failing: quiet.
+  - interval: 1m
+    input_series:
+      - series: 'kyverno_policy_results_total{policy_name="verify-image-signatures",rule_result="pass",resource_namespace="invoice-api"}'
+        values: '_x9 1+1x60'
+      - series: 'kyverno_policy_results_total{policy_name="require-labels",rule_result="fail",resource_namespace="invoice-api"}'
+        values: '_x9 1+1x60'
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: UnsignedPlatformImage
+        exp_alerts: []

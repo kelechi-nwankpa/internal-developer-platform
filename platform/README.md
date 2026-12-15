@@ -34,7 +34,7 @@ A single root application, [`argocd/root-app.yaml`](argocd/root-app.yaml), point
 | [`minio/`](minio/) | A small local object store | Stands in for S3 on a laptop |
 | [`monitoring/`](monitoring/) | Alert rules, a dashboard, the alert email settings | Metrics and alerting |
 | [`observability/`](observability/) | The request for the storage credentials the log and trace tools share | Logs and traces |
-| [`kyverno/`](kyverno/) | Six cluster policies and their tests | Refuses pods that break the safety rules |
+| [`kyverno/`](kyverno/) | Seven cluster policies and their tests | Refuses pods that break the safety rules, and reports platform images without a valid signature |
 | [`network-policies/`](network-policies/) | Which pods may talk to which | Network isolation |
 | [`backstage/`](backstage/) | The portal's access to the cluster, and its requests for the secrets it needs from Vault | The developer portal |
 | [`kind/`](kind/) | The local cluster's definition | Used by `make kind-up` |
