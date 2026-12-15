@@ -16,7 +16,7 @@ Each phase of this project ships a discrete slice of the platform, with a writte
 | 7 | CI/CD golden pipeline — reusable workflow + OIDC + Trivy + cosign + CI-commits-manifest, first real service through it | ✅ shipped | [phase-7-cicd-golden-pipeline.md](phase-7-cicd-golden-pipeline.md) |
 | 8 | Security hardening — Wave 1 (Backstage OAuth + scoped ArgoCD account) + Wave 2 (Kyverno + NetworkPolicy + PSS) + Wave 3 (supply chain: Wolfi image, CVE sweep, SHA-pinned CI, Dependabot) + Wave 4 (drift/outage cleanup, golden-path bucket credentials, app-health alerting) | ✅ shipped (all 4 waves) | [phase-8-security-hardening.md](phase-8-security-hardening.md) |
 | 9 | EKS activation + cost, DR, ops — Gateway API edge routing (ADR-0033), IRSA for Crossplane/S3 (S3 Composition fulfils the connection-Secret contract), alert routing to a human, budget guardrails, DR | ✅ complete 2026-12-04 (one live EKS session on 2026-12-03, torn down and audited; real cost $0.83, see `docs/COST.md`) | [phase-9-eks-activation.md](phase-9-eks-activation.md) |
-| 10 | Polish for showcase | ⏳ pending | — |
+| 10 | Polish for showcase | 🔄 in progress (docs, diagrams and handbook brought up to date; first real service created through the form on 2026-12-15) | [phase-10-showcase.md](phase-10-showcase.md) |
 
 ## What each phase log contains
 

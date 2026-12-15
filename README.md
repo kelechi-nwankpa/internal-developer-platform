@@ -16,7 +16,7 @@ Setting up a new microservice by hand usually takes one to three days: a reposit
 This platform turns that into a form:
 
 1. A developer opens the portal ([Backstage](https://backstage.io)) and fills in five fields.
-2. About 15 seconds later they have a GitHub repository with a working service, tests, a Dockerfile and a pipeline, plus a pull request that asks the platform to run it.
+2. About 20 seconds later they have a GitHub repository with a working service, tests, a Dockerfile and a pipeline, plus a pull request that asks the platform to run it.
 3. A person merges the pull request. That merge is the approval to deploy.
 4. The platform does the rest: builds and scans the image, deploys it, creates its storage bucket, issues its HTTPS certificate, publishes its DNS name, and starts collecting its metrics, logs and traces.
 
@@ -26,13 +26,17 @@ These are measured on this project, not targets.
 
 | What | Result |
 |---|---|
-| Form submitted → repository and deploy request exist | About 15 seconds |
-| `git push` → new version running, scanned and signed | About 3 minutes |
+| Form submitted → repository and deploy request exist | 22 seconds |
+| First pipeline run: tested, built, scanned, published, signed | 3 min 54 s |
+| Deploy request merged → new service answering requests | 50 seconds |
+| Later change merged → new version running | 4 minutes |
 | Empty AWS account → service answering on a real HTTPS address | 45 minutes, first attempt |
 | Cost of that 98-minute AWS session | $0.83 |
 | Total AWS spend for the whole project | $28.02, against a hard cap of $40 |
 | Cost to develop on a laptop | $0 |
 | Decisions written down with their reasons | 41 [decision records](docs/adr/) |
+
+The four times above were measured on 15 December 2026 by creating a real service, [`invoice-api`](https://github.com/kelechi-platform/invoice-api), through the form on the laptop cluster. That run found six faults first; they and their fixes are in the [Phase 10 log](docs/phases/phase-10-showcase.md).
 
 The "one to three days by hand" baseline is an industry estimate, not something measured here.
 
@@ -107,6 +111,7 @@ The next AWS session cost $0.83. The full account is in [docs/COST.md](docs/COST
 
 - **Image signatures are created but not yet checked** when a pod starts.
 - **New service repositories have no branch protection.** The pipeline deploys by committing the new image tag to `main`, which a protected branch rejects. A team would keep protection and let only the pipeline bypass it; that is not built.
+- **A new service's image must be made public by hand.** GitHub makes it private by default in an organisation and offers no command to change it. Until someone presses that button, the cluster cannot download the image.
 - **One template and one resource type.** Node.js services and buckets only; no database yet.
 - **The AWS slice is partial.** It runs the delivery path, the gateway and one service. The portal and the monitoring stack run on the laptop cluster only.
 - **AWS is session-only.** Nothing runs there between sessions, by design.
