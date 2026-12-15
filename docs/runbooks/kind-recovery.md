@@ -9,7 +9,7 @@ Before starting any recovery, you need:
 - **Docker Desktop running** — kind runs containers inside Docker.
 - **`kind`, `kubectl`, `helm`, `argocd`, `gh`** installed (`make check` verifies).
 - **Password manager entries** for:
-  - `IDP kind ArgoCD — dev credentials` (rotated admin password from Task 2.2.d)
+  - `IDP kind ArgoCD — dev credentials` (admin password, last changed 2026-12-15; a rebuild generates a new one that must be changed again, see the rebuild section)
   - `IDP kind Vault — dev credentials` (5 unseal keys + root token from Task 2.4.h, rotated in 2.4.m)
 
   If either password manager entry is missing, the "safer" recovery paths are closed and you must fall through to the full rebuild (which regenerates all credentials from scratch).
@@ -389,7 +389,7 @@ A new Vault is empty. Six paths must be filled before the applications in the th
 | `backstage/postgres` | `user-password`, `admin-password` | The portal's database | Choose new ones. The database is created fresh with them |
 | `backstage/github-app` | `appId`, `clientId`, `installationId`, `privateKey` | The portal's "create a service" form | The GitHub App's settings page and its private key file |
 | `backstage/github-oauth` | `clientId`, `clientSecret` | Sign-in to the portal | The GitHub OAuth app; steps in the header of `platform/backstage/rbac/externalsecret-github-oauth.yaml` |
-| `backstage/argocd` | `username`, `password`, `token` | The portal's ArgoCD view | Steps in the header of `platform/backstage/rbac/externalsecret-argocd.yaml` |
+| `backstage/argocd` | `token` (read-only account `backstage`; never the admin login) | The portal's ArgoCD view | Steps in the header of `platform/backstage/rbac/externalsecret-argocd.yaml` |
 | `monitoring/alertmanager-smtp` | `username`, `password`, `to` | Alert emails | The sending mailbox, its app password, and the address that receives alerts |
 
 A service made from the template also reads `secret/<owner>/<service-name>`. `platform-hello` does not use one.
