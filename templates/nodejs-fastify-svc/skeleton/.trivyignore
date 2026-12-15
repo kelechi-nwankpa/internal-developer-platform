@@ -1,0 +1,14 @@
+# .trivyignore: security findings the pipeline is allowed to skip.
+#
+# It starts empty on purpose: the scan stops the pipeline on every HIGH
+# or CRITICAL finding that has a fix available.
+#
+# Add a finding here only when BOTH are true:
+#   - it cannot be fixed yet (no patched version exists), or it is in
+#     code this service never loads, and
+#   - the entry has a comment giving the reason and a date to review it.
+#
+# One finding per line, for example:
+#   CVE-2099-12345   # in libfoo, never loaded; no patched base image yet. Review 2099-01-31
+#
+# The rule comes from the platform's ADR-0032.

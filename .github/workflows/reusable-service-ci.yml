@@ -308,6 +308,20 @@ jobs:
       # supply-chain attacks (an attacker with write access to the action
       # repo can repoint v0.36.0 to a malicious commit; a SHA pin can't
       # be forged).
+      # A service with no exceptions has no .trivyignore, and Trivy stops
+      # with "cannot find ignorefile" instead of scanning. An empty list
+      # means "ignore nothing", which is the strictest setting, so this
+      # never hides a finding. Found by the first service created through
+      # the portal form (2026-12-15): its pipeline failed here.
+      - name: Use an empty ignore list when the service has none
+        env:
+          IGNORE_FILE: ${{ inputs.docker-context }}/.trivyignore
+        run: |
+          if [ ! -f "${IGNORE_FILE}" ]; then
+            echo "No ${IGNORE_FILE} in this repository: scanning with no exceptions."
+            : > "${IGNORE_FILE}"
+          fi
+
       - name: Trivy scan (HIGH + CRITICAL blocks)
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:

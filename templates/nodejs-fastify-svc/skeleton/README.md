@@ -87,7 +87,7 @@ Do not add scanners or stages to the local file. Propose the change to the share
 | Merge to `main` | Test, build, scan, publish the image, sign it, update the deployment |
 | Tag `v*` | Same as a merge, but the deployment is not updated |
 
-The scan stops the pipeline on any HIGH or CRITICAL finding.
+The scan stops the pipeline on any HIGH or CRITICAL finding that has a fix available. Exceptions go in `.trivyignore`, which starts empty; the rules for adding one are in that file.
 
 Images are published to `ghcr.io/${{ values.github_org }}/${{ values.name }}`, tagged `sha-<first 7 characters of the commit>`, and `v<version>` for a tag.
 
