@@ -145,12 +145,10 @@ spec:
           # these via ${VAR} interpolation.
           extraEnvVarsSecrets:
             - backstage-github-app
-            # Wave 3 — ArgoCD plugin basic-auth creds. Keys are
-            # UPPER_SNAKE_CASE in the Secret template (see
-            # platform/backstage/rbac/externalsecret-argocd.yaml) so
-            # they land as ARGOCD_USERNAME / ARGOCD_PASSWORD env vars.
-            # Admin creds for MVP — Phase 8 swaps to a dedicated
-            # read-only ArgoCD account.
+            # The read-only ArgoCD token, as ARGOCD_AUTH_TOKEN (see
+            # platform/backstage/rbac/externalsecret-argocd.yaml). The
+            # admin username and password that used to arrive through
+            # this Secret were removed in Phase 10: nothing read them.
             - backstage-argocd
             # Phase 8 Wave 1 — GitHub OAuth sign-in creds. Keys are
             # GITHUB_OAUTH_CLIENT_ID + GITHUB_OAUTH_CLIENT_SECRET;
@@ -380,8 +378,8 @@ spec:
             # Why proxy instead of frontend direct calls:
             #   - CORS: argocd-server would reject cross-origin requests
             #     from the Backstage UI origin.
-            #   - Secrets: the admin credentials never reach the browser;
-            #     the proxy injects auth headers server-side.
+            #   - Secrets: the ArgoCD token never reaches the browser;
+            #     the backend adds it server-side.
             #   - Single auth path: one ARGOCD_* secret in Backstage
             #     backend, not a token-per-user flow.
             proxy:
@@ -420,8 +418,8 @@ spec:
             # `token` key, materialised into the backstage-argocd
             # Secret as ARGOCD_AUTH_TOKEN by the ESO ExternalSecret.
             #
-            # Was admin basic-auth in Wave 3 — flagged as debt at the
-            # Wave 3 close-out; this task closes it.
+            # Was admin basic-auth in Wave 3. Phase 8 moved to the token;
+            # Phase 10 removed the admin login from the Secret as well.
             argocd:
               baseUrl: https://argocd.idp.seniormankelz.dev
               # Backend plugin TLS: the plugin's undici fetch uses a
