@@ -207,18 +207,26 @@ spec:
                 origin: http://localhost:7007
                 methods: [GET, HEAD, PATCH, POST, PUT, DELETE]
                 credentials: true
-              # Backstage requires a signing key for its internal service
-              # tokens. Random string here — real deployment would source
-              # from ESO. MVP good enough.
+              # No `auth.keys` here on purpose (removed in Phase 10,
+              # 2026-12-15).
+              #
+              # A fixed key used to be written at this spot, with a comment
+              # saying Backstage needs it to sign its internal tokens. That
+              # was wrong for this version (1.55): plugins sign their
+              # tokens with keys the portal generates itself and keeps in
+              # its database. `backend.auth.keys` is deprecated and does
+              # one thing only: it ACCEPTS tokens from outside callers who
+              # hold the key. Nothing on the platform sends such a token,
+              # and the key was readable in this public repository, so it
+              # was an unused way in for anyone who could reach the portal.
+              #
+              # If an outside program ever needs the portal's API, use
+              # `backend.auth.externalAccess` with a value from Vault and
+              # an `accessRestrictions` list. Do not bring `keys` back.
               #
               # Phase 8 Wave 1: dangerouslyDisableDefaultAuthPolicy
-              # removed. GitHub OAuth now produces real per-user
-              # service tokens that satisfy Backstage 1.44+'s strict
-              # defaults (debt tracked back to CVE class of accidentally-
-              # authenticated-but-no-token requests).
-              auth:
-                keys:
-                  - secret: development-only-signing-key-do-not-use-in-prod
+              # removed. Every request must carry a real token: a user's,
+              # from GitHub sign-in, or a plugin's.
               # SSRF protection allow-list. Backstage's UrlReader refuses
               # to fetch from any host that isn't either a configured
               # integration or explicitly allowed here. Learned this the
