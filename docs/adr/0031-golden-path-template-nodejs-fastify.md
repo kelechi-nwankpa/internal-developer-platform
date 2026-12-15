@@ -97,7 +97,7 @@ Edge-first framework, ultra-lightweight, targets Workers/Deno/Bun as first-class
 - **Node.js:** 22 LTS (per project `.nvmrc`)
 - **Framework:** Fastify 5.x (latest stable as of 2026-09)
 - **TypeScript:** yes — Node ecosystem defaults to it now, better DX + type safety on request/response shapes.
-- **Build:** `tsc` → `dist/` → Docker multi-stage `distroless/nodejs22-debian12` base image.
+- **Build:** `tsc` → `dist/` → Docker multi-stage `distroless/nodejs22-debian12` base image. (Moved to `nodejs22-debian13` on 2026-12-15: the Debian 12 image failed the pipeline's scan with 8 findings it had no fix for; the reason is in the skeleton's `Dockerfile`.)
 - **Package manager:** npm (built into Node, no separate install step in CI).
 
 ### Template file layout (Phase 6 Task 6.2 will create)

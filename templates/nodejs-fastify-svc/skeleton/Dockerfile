@@ -2,7 +2,7 @@
 # ─────────────────────────────────────────────────────────────────────
 # Multi-stage build for ${{ values.name }}
 # Stage 1 (builder): Node 22 with npm — install + compile TS
-# Stage 2 (runtime): distroless nodejs22 — no shell, no libc,
+# Stage 2 (runtime): distroless nodejs22 — no shell, no package manager,
 #                    non-root user. Small attack surface.
 # ─────────────────────────────────────────────────────────────────────
 
@@ -26,7 +26,13 @@ RUN npx tsc
 
 # ---- Stage 2: runtime ----
 # distroless nodejs22:nonroot — no shell, runs as UID 65532
-FROM gcr.io/distroless/nodejs22-debian12:nonroot
+#
+# Debian 13, not 12: on 2026-12-15 the Debian 12 image carried 8 HIGH or
+# CRITICAL findings (libssl3, libc6) that Debian had fixed but the image
+# had not picked up, so every new service failed its scan. The Debian 13
+# image scanned clean. Moving base was chosen over an ignore list, which
+# hides findings and depends on someone remembering to review it.
+FROM gcr.io/distroless/nodejs22-debian13:nonroot
 
 WORKDIR /app
 
