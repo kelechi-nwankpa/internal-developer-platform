@@ -101,12 +101,12 @@ thead { display: table-header-group; }
       <div><b>3</b><span>layers: portal, in-cluster platform, AWS</span></div>
       <div><b>28</b><span>ArgoCD applications on the local cluster</span></div>
       <div><b>8</b><span>CDK stacks on AWS</span></div>
-      <div><b>41</b><span>recorded architecture decisions</span></div>
+      <div><b>42</b><span>recorded architecture decisions</span></div>
     </div>
   </div>
   <div class="meta">
     <div><b>State described</b>Phases 0 to 9 complete, Phase 10 in progress</div>
-    <div><b>Updated</b>14 December 2026</div>
+    <div><b>Updated</b>15 December 2026</div>
     <div><b>Repository</b>github.com/kelechi-nwankpa/<br>internal-developer-platform</div>
   </div>
 </div>
@@ -147,13 +147,13 @@ thead { display: table-header-group; }
   <div class="i"><span class="n">13</span><a href="#c13">What is unfinished or out of date</a></div>
   <div class="i"><span class="n">14</span><a href="#c14">Taking ownership</a></div>
   <div class="part">Reference</div>
-  <div class="i"><span class="n">15</span><a href="#c15">Decision index (all 41 ADRs)</a></div>
+  <div class="i"><span class="n">15</span><a href="#c15">Decision index (all 42 ADRs)</a></div>
   <div class="i"><span class="n">16</span><a href="#c16">Glossary</a></div>
 </div>
 
 <!-- 1 -->
 <h1 id="c1"><span class="num">1</span>The platform in one page</h1>
-<p class="lead">A developer fills in a form. About ten minutes later their service is running at an HTTPS address, with a storage bucket, dashboards and security rules already attached, and nobody touched AWS or Kubernetes by hand.</p>
+<p class="lead">A developer fills in a form. About five minutes of machine time later their service is running at an HTTPS address, with a storage bucket, dashboards and security rules already attached, and nobody touched AWS or Kubernetes by hand.</p>
 
 <h2>The problem it solves</h2>
 <p>In a growing engineering organisation, starting a new service usually costs one to three days of a platform team's time: create the repository, the cloud resources, the Kubernetes namespace, the build pipeline, DNS, certificates, secrets and dashboards. Every team does it slightly differently, so security settings drift and the platform team becomes a queue.</p>
@@ -161,14 +161,14 @@ thead { display: table-header-group; }
 <h2>The solution</h2>
 <p>An <b>internal developer platform</b>: a self-service portal in front of an automated system. The developer asks for a service in the portal. The platform creates everything from a tested template, and the result is correct by construction because nobody hand-builds anything.</p>
 <table>
-<thead><tr><th>Measure</th><th>Doing it by hand</th><th>With this platform (design target)</th></tr></thead>
+<thead><tr><th>Measure</th><th>Doing it by hand</th><th>With this platform</th></tr></thead>
 <tbody>
-<tr><td>Time to onboard a new service</td><td>About 2 days</td><td>About 10 minutes</td></tr>
+<tr><td>Time to onboard a new service</td><td>About 2 days (an industry estimate, not measured here)</td><td>About 5 minutes of machine time, measured on 15 December 2026: form 22 seconds, first pipeline run 3 minutes 54 seconds, merge to first answer 50 seconds. The design target was 10 minutes.</td></tr>
 <tr><td>New services that meet the security rules</td><td>About 60%</td><td>100%, because the template includes them</td></tr>
 <tr><td>Time to first deployment</td><td>Days</td><td>Minutes</td></tr>
 </tbody>
 </table>
-<p class="small">These are design targets taken from industry benchmarks, not measurements of this system. What was measured is in the README.</p>
+<p class="small">Only the first row's right-hand figure was measured on this system. The "by hand" column and the other two rows are industry estimates and design targets. All measured results are in the README.</p>
 
 <h2>Who uses it</h2>
 <p><b>Application developers</b> use the portal to create services and see their health. <b>The platform owner (you)</b> maintains the template, the in-cluster components, the AWS code and the runbooks.</p>
@@ -251,7 +251,7 @@ thead { display: table-header-group; }
 <tbody>
 <tr><td>Purpose</td><td>Daily development, full platform</td><td>Proof that the design works on real cloud</td></tr>
 <tr><td>Cost</td><td>$0</td><td>About $0.47 an hour, removed after each session</td></tr>
-<tr><td>What runs</td><td>All 28 applications</td><td>10 applications: one service over HTTPS with a real bucket</td></tr>
+<tr><td>What runs</td><td>All 29 applications: 27 platform parts and two example services</td><td>10 applications: one service over HTTPS with a real bucket</td></tr>
 <tr><td>Buckets</td><td>MinIO, inside the cluster</td><td>Amazon S3</td></tr>
 <tr><td>Certificates</td><td>Self-signed</td><td>Let's Encrypt</td></tr>
 <tr><td>DNS</td><td>A pretend provider (logs only)</td><td>Route 53</td></tr>
@@ -267,9 +267,9 @@ thead { display: table-header-group; }
 <li><b>A developer fills in the form in Backstage.</b> Five fields: service name, owner, description, first image version, and where to create the repository. <span class="small">Component: Backstage Scaffolder.</span></li>
 <li><b>The template creates a new repository.</b> It contains a working Node.js service, a Dockerfile, the Kubernetes files, a pipeline file and a catalogue entry. <span class="small">Component: the template in <code>templates/nodejs-fastify-svc/</code>.</span></li>
 <li><b>The template opens a pull request on the platform repository.</b> It adds one file, <code>platform/argocd/apps/&lt;name&gt;.yaml</code>, which tells ArgoCD about the new service. <b>A person merges this pull request. That merge is the approval to deploy.</b></li>
-<li><b>The pipeline builds the service.</b> On each push it runs tests, builds the image for two processor types, scans it for known vulnerabilities, pushes it to the registry, signs it, and commits the new image tag into the service's own <code>kubernetes/kustomization.yaml</code>. <span class="small">Component: <code>.github/workflows/reusable-service-ci.yml</code>.</span></li>
+<li><b>The pipeline builds the service.</b> On each push it runs tests, builds the image for two processor types, scans it for known vulnerabilities, pushes it to the registry, signs it, and commits the new image tag into the service's own <code>kubernetes/kustomization.yaml</code>. <b>For a new service, one manual step follows the first run: someone makes the image public on GitHub,</b> because the registry creates it private and the cluster cannot download a private image. <span class="small">Component: <code>.github/workflows/reusable-service-ci.yml</code>.</span></li>
 <li><b>ArgoCD notices and deploys.</b> It sees the new application file (step 3) and the new image tag (step 4) and applies the service's Kubernetes files to a namespace named after the service.</li>
-<li><b>Kyverno checks each pod.</b> A pod that uses the <code>:latest</code> tag or asks for access to the host is refused.</li>
+<li><b>Kyverno checks each pod.</b> A pod that uses the <code>:latest</code> tag or asks for access to the host is refused. Kyverno also checks that the image was signed by the shared pipeline; on the laptop a failed check is reported and emailed, not refused (0042).</li>
 <li><b>Crossplane creates the bucket.</b> The service's files include an <code>ObjectBucket</code> request. Crossplane creates the bucket and its credentials and writes them into a Secret that the pod reads. The pod waits until that Secret exists.</li>
 <li><b>The front door starts sending traffic.</b> The service's <code>HTTPRoute</code> attaches to the shared gateway. cert-manager has already issued the certificate; external-dns writes the DNS name. The service answers at <code>https://&lt;name&gt;.idp.seniormankelz.dev</code>.</li>
 <li><b>The service is visible.</b> Prometheus collects its numbers, Loki its logs and Tempo its request traces. Grafana shows all three and links between them. If ArgoCD reports the service unhealthy for 15 minutes, an alert email is sent.</li>
@@ -324,7 +324,7 @@ curl -k --resolve platform-hello.idp.seniormankelz.dev:443:127.0.0.1 \
 <tr><td><code>scripts/</code></td><td>Shell scripts behind the make targets: preflight, bootstrap, teardown, audit, and offline tests.</td><td><code>scripts/aws-down.sh</code></td></tr>
 <tr><td><code>docs/architecture/</code></td><td>Four diagrams: the big picture, what runs in the cluster, one service from form to live, and the AWS layout.</td><td><code>docs/architecture/README.md</code></td></tr>
 <tr><td><code>docs/handbook/</code></td><td>The source of this handbook. <code>make handbook</code> builds the PDF.</td><td><code>docs/handbook/handbook.html</code></td></tr>
-<tr><td><code>docs/adr/</code></td><td>41 decision records. Each explains one choice, the options rejected, and why.</td><td><code>docs/adr/README.md</code></td></tr>
+<tr><td><code>docs/adr/</code></td><td>42 decision records. Each explains one choice, the options rejected, and why.</td><td><code>docs/adr/README.md</code></td></tr>
 <tr><td><code>docs/phases/</code></td><td>The build log, one file per phase, including every bug met and how it was fixed.</td><td><code>docs/phases/README.md</code></td></tr>
 <tr><td><code>docs/runbooks/</code></td><td>Step-by-step procedures for known failures and for an AWS session.</td><td><code>docs/runbooks/kind-recovery.md</code></td></tr>
 <tr><td><code>docs/COST.md</code></td><td>Planned and actual AWS spending.</td><td></td></tr>
@@ -530,6 +530,9 @@ spec:
 <tr><td><code>ArgoAppNotHealthyOrSynced</code></td><td>An application is otherwise unhealthy or out of sync for 30 minutes</td><td>Warning</td></tr>
 <tr><td><code>ArgoAppMetricsAbsent</code></td><td>ArgoCD's numbers disappear for 15 minutes</td><td>Critical</td></tr>
 <tr><td><code>NodeDiskUsageHigh</code> / <code>Critical</code></td><td>Disk above 80% for 15 minutes / above 90% for 5 minutes</td><td>Warning / Critical</td></tr>
+<tr><td><code>NodeSwapAlmostFull</code></td><td>Swap above 90% for 1 hour: the early sign that the node is short of memory</td><td>Warning</td></tr>
+<tr><td><code>NodeMemoryStalling</code></td><td>Processes stuck waiting for memory more than 15% of the time for 15 minutes</td><td>Critical</td></tr>
+<tr><td><code>UnsignedPlatformImage</code></td><td>A platform image failed its signature check in the last 30 minutes</td><td>Critical</td></tr>
 <tr><td><code>CertificateExpiringSoon</code></td><td>A certificate has under 14 days left</td><td>Critical</td></tr>
 <tr><td><code>CertificateNotReady</code>, <code>CertManagerMetricsAbsent</code></td><td>For 30 minutes</td><td>Critical</td></tr>
 <tr><td><code>BackstageNotUsingPostgres</code></td><td>Backstage is up but has no database connections for 15 minutes</td><td>Critical</td></tr>
@@ -543,7 +546,7 @@ spec:
 
 <div class="card"><div class="hd">Kyverno <span>namespace kyverno · chart 3.5.1 · laptop only</span></div><table>
 <tr><td>Job</td><td>Checks every pod as it is created. "Enforce" refuses a pod that breaks the rule. "Audit" lets it run and records a report.</td></tr>
-<tr><td>Installed by</td><td><code>apps/kyverno.yaml</code>, and <code>apps/kyverno-policies.yaml</code> for the six rules in <code>platform/kyverno/policies/</code>.</td></tr>
+<tr><td>Installed by</td><td><code>apps/kyverno.yaml</code>, and <code>apps/kyverno-policies.yaml</code> for the seven rules in <code>platform/kyverno/policies/</code>.</td></tr>
 <tr><td>Why</td><td>Rules are plain YAML, simpler than the alternative (OPA). Each rule starts in Audit and is promoted to Enforce one at a time, once the existing violations are fixed.</td></tr>
 </table></div>
 <table>
@@ -555,9 +558,10 @@ spec:
 <tr><td><code>require-non-root</code></td><td>Containers must not run as root</td><td><span class="pill y">Audit</span></td></tr>
 <tr><td><code>require-resources</code></td><td>CPU and memory requests and limits on every container</td><td><span class="pill y">Audit</span></td></tr>
 <tr><td><code>require-labels</code></td><td>The labels <code>app.kubernetes.io/name</code> and <code>part-of</code></td><td><span class="pill y">Audit</span></td></tr>
+<tr><td><code>verify-image-signatures</code></td><td>Images under <code>ghcr.io/kelechi-platform/</code> and <code>ghcr.io/kelechi-nwankpa/</code> must be signed by the shared pipeline running on <code>main</code>. Other images are not checked (0042)</td><td><span class="pill y">Audit</span></td></tr>
 </tbody>
 </table>
-<p class="small">The namespaces <code>kube-system</code>, <code>kyverno</code> and <code>local-path-storage</code> are excluded from the general rules because they belong to the Kubernetes distribution. Test with <code>make policy-test</code>; only the gateway rule has an offline test so far.</p>
+<p class="small">The namespaces <code>kube-system</code>, <code>kyverno</code> and <code>local-path-storage</code> are excluded from the general rules because they belong to the Kubernetes distribution. Test with <code>make policy-test</code>; the gateway rule and the signature rule have tests; the signature test needs the internet, because it checks real signatures.</p>
 
 <div class="card"><div class="hd">NetworkPolicies and Pod Security Standards <span>built into Kubernetes · files in platform/network-policies/ and platform/namespaces/</span></div><table>
 <tr><td>Job</td><td>NetworkPolicies limit which pods can talk to which. Pod Security Standards are labels on a namespace that limit what its pods may do.</td></tr>
@@ -651,7 +655,8 @@ spec:
 </ul>
 <div class="warn"><b>Things to know about the pipeline</b>
 <ul>
-<li><b>Signatures are created but not checked.</b> Nothing in the cluster refuses an unsigned image yet.</li>
+<li><b>Signatures are checked, and a failure is reported, not refused.</b> The Kyverno rule <code>verify-image-signatures</code> runs in Audit on the laptop and raises the emailed alert <code>UnsignedPlatformImage</code>. Refusing is the intended setting on AWS and is not switched on (0042).</li>
+<li><b>The scan needs no ignore file.</b> A service with no <code>.trivyignore</code> is scanned with no exceptions. The template ships an empty one, and both example services ignore nothing.</li>
 <li>Services call the pipeline at <code>@main</code>. A breaking change reaches every service at once. Re-running an old job uses the old pipeline; push a new commit to pick up a fix.</li>
 <li>If two commits land close together, only the newest is deployed. If the newest fails its checks, neither is.</li>
 </ul></div>
@@ -688,7 +693,7 @@ spec:
 <tbody>
 <tr><td><code>backstage/github-app</code></td><td>appId, installationId, clientId, privateKey</td><td><code>backstage-github-app</code> (backstage)</td><td>The Scaffolder</td></tr>
 <tr><td><code>backstage/github-oauth</code></td><td>clientId, clientSecret</td><td><code>backstage-github-oauth</code> (backstage)</td><td>Sign-in</td></tr>
-<tr><td><code>backstage/argocd</code></td><td>token (plus unused username, password)</td><td><code>backstage-argocd</code> (backstage)</td><td>The ArgoCD view in the portal</td></tr>
+<tr><td><code>backstage/argocd</code></td><td>token, for the read-only ArgoCD account <code>backstage</code></td><td><code>backstage-argocd</code> (backstage)</td><td>The ArgoCD view in the portal</td></tr>
 <tr><td><code>backstage/postgres</code></td><td>user-password, admin-password</td><td><code>backstage-postgresql-auth</code> (backstage)</td><td>Backstage's database</td></tr>
 <tr><td><code>minio/root</code></td><td>rootUser, rootPassword</td><td><code>minio-root-credentials</code> (minio), <code>observability-storage-credentials</code> (observability), <code>minio-crossplane-creds</code> (crossplane-system)</td><td>MinIO, Loki, Tempo, Crossplane</td></tr>
 <tr><td><code>monitoring/alertmanager-smtp</code></td><td>username, password, to</td><td><code>alertmanager-email-config</code> (monitoring)</td><td>Alert emails</td></tr>
@@ -835,7 +840,7 @@ Also check that <code>platform/gateway-eks/certificate.yaml</code> names <code>l
 <li><b>Create the cluster.</b> <code>make kind-up</code>. One node named <code>idp</code>; kubectl context <code>kind-idp</code>; ports 80 and 443 of your machine are mapped into it.</li>
 <li><b>Install ArgoCD.</b> <code>make argocd-install</code>.</li>
 <li><b>Set the ArgoCD admin password.</b> <code>make argocd-password</code> prints the first one. Log in, change it with <code>argocd account update-password</code>, store it in your password manager, then delete the first one: <code>kubectl -n argocd delete secret argocd-initial-admin-secret</code>.</li>
-<li><b>Start GitOps.</b> <code>make argocd-bootstrap-root</code>. This is the only manual apply. ArgoCD now installs the other 28 applications. Several will wait for secrets until Vault is ready.</li>
+<li><b>Start GitOps.</b> <code>make argocd-bootstrap-root</code>. This is the only manual apply. ArgoCD now installs the other 29 applications. Several will wait for secrets until Vault is ready.</li>
 <li><b>Initialise and unlock Vault.</b>
 <pre>kubectl -n vault exec -it vault-0 -- vault operator init     <span class="c"># prints 5 unlock keys + root token: save them now</span>
 kubectl -n vault exec -it vault-0 -- vault operator unseal   <span class="c"># run 3 times, a different key each time</span></pre></li>
@@ -1020,44 +1025,46 @@ vault secrets enable -path=secret -version=2 kv
 <table>
 <thead><tr><th style="width:8mm">#</th><th style="width:52mm">Gap</th><th>Why it matters</th></tr></thead>
 <tbody>
-<tr><td>1</td><td>The "Create" form has not been run for real since Phase 9</td><td>The main promise of the platform is untested against the current gateway and bucket design.</td></tr>
-<tr><td>2</td><td>Image signatures are not verified in the cluster</td><td>Signing without checking protects nothing. Kyverno's image verification is switched off.</td></tr>
+<tr><td>1</td><td>A new service's image must be made public by hand</td><td>GitHub creates it private and offers no command to change it. Until someone presses the button, the cluster cannot download the image and the pods do not start.</td></tr>
+<tr><td>2</td><td>An unsigned image is reported, not refused</td><td>The check needs the internet when a pod starts, and the laptop cluster loses it after sleep, so the rule only reports (0042). Switch it to refuse on AWS.</td></tr>
 <tr><td>3</td><td>The two fixes from the live session are untested live</td><td>The teardown path changed after its only real run.</td></tr>
 <tr><td>4</td><td>Vault restore is untested end to end; no automatic unlock</td><td>Losing Vault means re-entering every secret by hand.</td></tr>
-<tr><td>5</td><td>Three Kyverno rules are still in Audit; five rules have no offline test</td><td>Rules that only report do not prevent anything.</td></tr>
+<tr><td>5</td><td>Four Kyverno rules are in Audit; five rules have no test</td><td>Rules that only report do not prevent anything.</td></tr>
 <tr><td>6</td><td>Only the backstage namespace blocks traffic by default</td><td>Every other namespace allows everything.</td></tr>
 <tr><td>7</td><td>The portal image tag is updated by hand; one built version is not deployed</td><td>Easy to forget; the portal drifts behind its code.</td></tr>
-<tr><td>8</td><td>The ArgoCD admin username and password still reach the Backstage pod</td><td>Kept "for rollback"; no longer needed. Remove them from the ExternalSecret and from Vault.</td></tr>
+<tr><td>8</td><td>New service repositories have no branch protection</td><td>The pipeline deploys by committing the image tag to <code>main</code>, which a protected branch rejects. A team would keep protection and let only the pipeline bypass it; that is not built.</td></tr>
 <tr><td>9</td><td>Nothing watches the alerting itself</td><td>If Prometheus or Alertmanager stops, no one is told.</td></tr>
 <tr><td>10</td><td>Only one request type (bucket) and one template (Node.js)</td><td>Databases, and Go or Python templates, were planned and not built.</td></tr>
 <tr><td>11</td><td>Backstage has no public address, is not on EKS, and has no real documentation site</td><td>The portal is a laptop-only demonstration today.</td></tr>
 <tr><td>12</td><td>Base images float or age silently</td><td>The portal's base image is not pinned; pinned images have no update bot.</td></tr>
 <tr><td>13</td><td>Unused AWS pieces: the logs key, both image repositories, the GitHub deploy role</td><td>Created each session and never used. Either use them or remove them.</td></tr>
 <tr><td>14</td><td>Budget alarms count only tagged resources</td><td>The Phase 1 log says tags caught 27% of spend. There is no alarm on the account total.</td></tr>
+<tr><td>15</td><td>The portal's dependencies are behind</td><td>On 15 December 2026 GitHub listed 119 open dependency alerts on the platform repository, 98 of them in the portal's lock file. Most are in packages that other packages pull in. The portal has not been rebuilt since November; its next build is scanned and may be stopped until they are updated.</td></tr>
 </tbody>
 </table>
 
+<h2>Closed on 15 December 2026</h2>
+<ul>
+<li><b>The "Create" form was run for real.</b> It made the service <code>invoice-api</code>, which runs on the laptop cluster. The run found six faults; five are fixed and one is gap 1 above. The account is in <code>docs/phases/phase-10-showcase.md</code>.</li>
+<li><b>Signatures are now checked</b> (gap 2 describes what remains).</li>
+<li><b>The portal no longer holds ArgoCD's admin login.</b> It holds a token that can only read. The admin password was changed, and the password generated at install was deleted from the cluster.</li>
+<li><b>An unused access key was removed from the portal's configuration.</b> <code>backend.auth.keys</code> was written in the public repository and would have let its holder call the portal without signing in.</li>
+<li><b><code>platform-hello</code> ignores no security findings.</b> It moved to the Debian 13 base image, as the template did.</li>
+</ul>
+
 <h2>Documents that no longer match the files</h2>
-<p>Trust the manifests and code. These are worth correcting in your first weeks.</p>
+<p>Trust the manifests and code. Most of this list was corrected on 14 and 15 December 2026; two items remain.</p>
 <table>
 <thead><tr><th style="width:56mm">File</th><th>What is out of date</th></tr></thead>
 <tbody>
 <tr><td><code>docs/phases/phase-1-baseline.md</code></td><td>Describes the old design: Kubernetes 1.31, nine endpoints, no NAT gateway. History only.</td></tr>
-<tr><td><code>docs/COST.md</code></td><td>The alarm runbook mentions $10 and $25 alarms that do not exist.</td></tr>
-<tr><td><code>CLAUDE.md</code></td><td>Lists alarms at $5, $15 and $30; the code also has $50.</td></tr>
-<tr><td><code>docs/runbooks/kind-recovery.md</code></td><td>The rebuild section lists only the first 7 applications and omits entering the MinIO and alert-email secrets.</td></tr>
-<tr><td><code>platform/minio/README.md</code></td><td>Shows a Vault command with the wrong mount, which returns 403. Other notes still describe MinIO as a chart and a StatefulSet.</td></tr>
-<tr><td><code>platform/argocd/apps/backstage.yaml</code></td><td>The header comment still says the image is <code>:latest</code> with guest sign-in.</td></tr>
-<tr><td>Template skeleton <code>README.md</code> and <code>catalog-info.yaml</code></td><td>Refer to files and catalogue entries that do not exist.</td></tr>
-<tr><td><code>catalog/README.md</code>, <code>templates/README.md</code></td><td>Name a different user; describe a layout that was not built.</td></tr>
-<tr><td>Two Kyverno policy headers</td><td><code>require-labels</code> says "promoted to Enforce" but is in Audit; the gateway policy points at the wrong test folder.</td></tr>
+<tr><td><code>portal/app-config.yaml</code></td><td>Two comments still mention <code>ARGOCD_USERNAME</code> and <code>ARGOCD_PASSWORD</code>, which the portal no longer receives. Left alone because any change under <code>portal/</code> rebuilds the portal image; correct them with the next real portal change.</td></tr>
 </tbody>
 </table>
 
 <h2>Facts not confirmed from the files</h2>
 <ul>
 <li>Whether network rules are enforced on EKS Fargate. On the laptop, behaviour shows they are enforced.</li>
-<li>Whether the first pipeline run of a brand-new service fails because the skeleton has no <code>.trivyignore</code> file.</li>
 </ul>
 
 <!-- 14 -->
@@ -1103,12 +1110,12 @@ vault secrets enable -path=secret -version=2 kv
 <thead><tr><th style="width:20mm">Day</th><th>Do</th><th style="width:56mm">You are done when</th></tr></thead>
 <tbody>
 <tr><td>1</td><td>Read chapters 1 to 4. Clone the repository. Run <code>make check</code> and <code>make bootstrap</code>. Read <code>CLAUDE.md</code> and skim the decision index.</td><td>You can explain figure 1 and the one rule without notes.</td></tr>
-<tr><td>2</td><td>Build the laptop cluster from nothing using chapter 10, including Vault.</td><td>All 28 applications are Synced and Healthy.</td></tr>
+<tr><td>2</td><td>Build the laptop cluster from nothing using chapter 10, including Vault.</td><td>All 29 applications are Synced and Healthy.</td></tr>
 <tr><td>3</td><td>Open every screen. Call <code>platform-hello</code>'s <code>/hello</code>, then find that request's numbers, log line and trace in Grafana.</td><td>You followed one request across all three kinds of evidence.</td></tr>
 <tr><td>4</td><td>Break things on purpose: restart the Vault pod and recover; edit a Deployment by hand and watch ArgoCD undo it; try to run a pod with <code>:latest</code>.</td><td>You recovered each time using only the runbooks.</td></tr>
-<tr><td>5</td><td>Create a real service through the Backstage form and take it to a live route. This is gap 1 in chapter 13.</td><td>A second service answers over HTTPS on the laptop.</td></tr>
+<tr><td>5</td><td>Create a real service through the Backstage form and take it to a live route, including the manual step in gap 1 of chapter 13. This was first done on 15 December 2026 (<code>invoice-api</code>).</td><td>Your own service answers over HTTPS on the laptop.</td></tr>
 <tr><td>6</td><td>Run every offline test. Read <code>infra/bin/idp.ts</code> and <code>cluster-stack.ts</code> alongside chapter 8. Read the EKS runbook.</td><td>You can say what each stack is for and who holds which role.</td></tr>
-<tr><td>7</td><td>Fix the out-of-date documents in chapter 13, starting with the rebuild section of <code>kind-recovery.md</code>. Decide which gaps you will close.</td><td>The rebuild runbook covers all 28 applications.</td></tr>
+<tr><td>7</td><td>Fix the remaining out-of-date documents in chapter 13. Decide which gaps you will close.</td><td>Every document listed in chapter 13 matches the files.</td></tr>
 </tbody>
 </table>
 <p class="small">An AWS session is deliberately not in the first week. Run one only after the laptop holds no surprises, and only with budget room confirmed by <code>make aws-preflight</code>.</p>
@@ -1130,7 +1137,7 @@ vault secrets enable -path=secret -version=2 kv
 
 <!-- 15 -->
 <h1 id="c15"><span class="num">15</span>Decision index</h1>
-<p class="lead">All 41 decision records in <code>docs/adr/</code>. Each file gives the context, the options rejected and the consequences. Read the one that matches before changing that part.</p>
+<p class="lead">All 42 decision records in <code>docs/adr/</code>. Each file gives the context, the options rejected and the consequences. Read the one that matches before changing that part.</p>
 <table>
 <thead><tr><th style="width:12mm">#</th><th>Decision</th></tr></thead>
 <tbody>
@@ -1182,6 +1189,7 @@ vault secrets enable -path=secret -version=2 kv
 <tr><td>0039</td><td>Fixed nameservers through a reserved set</td></tr>
 <tr><td>0040</td><td>external-dns may write hostname records only</td></tr>
 <tr><td>0041</td><td>Crossplane on AWS is limited by a name prefix and a permission ceiling</td></tr>
+<tr><td>0042</td><td>Image signatures are checked when a pod starts, with Kyverno; report-only on the laptop</td></tr>
 </tbody>
 </table>
 

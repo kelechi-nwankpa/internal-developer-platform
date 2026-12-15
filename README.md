@@ -70,7 +70,7 @@ Git holds what is wanted. [ArgoCD](https://argo-cd.readthedocs.io/) keeps compar
 
 The same manifests run in two places:
 
-- **On a laptop** in a [kind](https://kind.sigs.k8s.io/) cluster: the full platform, 28 applications, at no cost. Buckets are made in MinIO.
+- **On a laptop** in a [kind](https://kind.sigs.k8s.io/) cluster: the full platform, 29 applications, at no cost. Buckets are made in MinIO.
 - **On AWS** in EKS on Fargate: a smaller slice of 10 applications for short sessions. Buckets are real S3 buckets, and services reach them through IAM roles, with no stored keys.
 
 A developer's request for a bucket is identical in both.
