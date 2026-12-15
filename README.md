@@ -34,7 +34,7 @@ These are measured on this project, not targets.
 | Cost of that 98-minute AWS session | $0.83 |
 | Total AWS spend for the whole project | $28.02, against a hard cap of $40 |
 | Cost to develop on a laptop | $0 |
-| Decisions written down with their reasons | 41 [decision records](docs/adr/) |
+| Decisions written down with their reasons | 42 [decision records](docs/adr/) |
 
 The four times above were measured on 15 December 2026 by creating a real service, [`invoice-api`](https://github.com/kelechi-platform/invoice-api), through the form on the laptop cluster. That run found six faults first; they and their fixes are in the [Phase 10 log](docs/phases/phase-10-showcase.md).
 
