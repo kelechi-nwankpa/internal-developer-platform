@@ -1,0 +1,82 @@
+---
+# verify-image-signatures.yaml: only images signed by the shared pipeline.
+#
+# Phase 10. Decision and alternatives: docs/adr/0042.
+#
+# What it does:
+#   The shared pipeline signs every image it publishes (cosign, no stored
+#   key: the signature records WHO signed, proven by GitHub). Before a
+#   pod starts, Kyverno fetches the signature of each platform image and
+#   checks the signer. An image pushed to the registry by hand, or built
+#   by any other workflow, has no such signature.
+#
+# Why the signer is one exact string and not a pattern:
+#   A service's pipeline CALLS the shared pipeline, and the signature
+#   names the shared pipeline file and the branch it was read from.
+#   So every service has the same signer, and one rule covers all of
+#   them. "Any branch" would accept an image built from a branch where
+#   someone edited the pipeline to skip the scan.
+#   If the pipeline file moves or the repository is renamed, change the
+#   `subject` below in the same pull request.
+#
+# Why only ghcr.io/kelechi-*:
+#   Third-party images (Grafana, ArgoCD, ...) are not signed by this
+#   pipeline. Pods that use only those images get no result from this
+#   rule at all.
+#
+# Mode: Audit. A failed check is written to a PolicyReport and the pod
+# still starts. Moving to Enforce is a separate decision (ADR-0042): the
+# check needs the internet when a pod starts, and this cluster loses its
+# connection after the Mac sleeps.
+#
+# Tests: platform/kyverno/tests/verify-image-signatures/ (`make
+# policy-test`). They check real images in the registry, so they need
+# the network.
+
+apiVersion: kyverno.io/v1
+kind: ClusterPolicy
+metadata:
+  name: verify-image-signatures
+  annotations:
+    policies.kyverno.io/title: Verify image signatures
+    policies.kyverno.io/category: Supply chain, Phase 10
+    policies.kyverno.io/severity: high
+    policies.kyverno.io/subject: Pod
+    policies.kyverno.io/description: >-
+      Images under ghcr.io/kelechi-platform/ and ghcr.io/kelechi-nwankpa/
+      must be signed by the platform's shared pipeline on the main
+      branch. See docs/adr/0042.
+spec:
+  # Signature checks call the registry and Sigstore. The default 10s is
+  # tight on a laptop; 30s is the maximum Kubernetes allows.
+  webhookTimeoutSeconds: 30
+  # Checked when a pod is created or changed. Pods that already run are
+  # not re-checked in the background: that would repeat the network
+  # calls for every pod on every scan.
+  background: false
+  rules:
+    - name: signed-by-shared-pipeline
+      match:
+        any:
+          - resources:
+              kinds: [Pod]
+      verifyImages:
+        - imageReferences:
+            - "ghcr.io/kelechi-platform/*"
+            - "ghcr.io/kelechi-nwankpa/*"
+          failureAction: Audit
+          # Both must be false while manifests use tags (sha-<commit>):
+          #   verifyDigest would fail every image not written as a digest;
+          #   mutateDigest rewrites the tag to a digest, which Kyverno
+          #   only allows in Enforce mode.
+          # Known gap in Audit mode: the signature is checked for the
+          # content the tag points at now, but the pod pulls by tag.
+          verifyDigest: false
+          mutateDigest: false
+          attestors:
+            - entries:
+                - keyless:
+                    issuer: https://token.actions.githubusercontent.com
+                    subject: https://github.com/kelechi-nwankpa/internal-developer-platform/.github/workflows/reusable-service-ci.yml@refs/heads/main
+                    rekor:
+                      url: https://rekor.sigstore.dev

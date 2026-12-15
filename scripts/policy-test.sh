@@ -14,6 +14,9 @@
 # The CLI runs from the image matching the in-cluster Kyverno version, so
 # nothing needs installing beyond docker + jq.
 #
+# Network: most tests run offline. verify-image-signatures checks real
+# signatures, so it needs the registry and Sigstore to be reachable.
+#
 # KYVERNO_DIR can point at a copy of platform/kyverno (used to check that
 # a deliberately broken policy makes this script fail).
 set -euo pipefail

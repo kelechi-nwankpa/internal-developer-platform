@@ -109,8 +109,10 @@ moment cannot start.
 - **Positive:** an image that did not come from the shared pipeline on
   `main` is detected. New services are covered with no extra step,
   because they all share one signer.
-- **Positive:** the image is checked by its digest, so a tag that is
-  later moved to different content does not pass on the old result.
+- **Negative:** in report-only mode the pod still pulls by tag. Kyverno
+  checks the signature of the content the tag points at when the pod is
+  created, but it does not pin the pod to that content. Pinning (the
+  tag rewritten to a digest) is only available in blocking mode.
 - **Negative:** Kyverno now depends on the internet at pod start. In
   report-only mode a failure to reach it shows up as a failed report,
   not a blocked pod.

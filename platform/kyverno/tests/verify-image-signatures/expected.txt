@@ -1,0 +1,17 @@
+# Expected result of applying policies/verify-image-signatures.yaml to
+# resources.yaml. One line per result: <rule> <namespace>/<pod> <result>
+# The comparison is EXACT: an extra, missing or different line fails.
+#
+# Kyverno writes TWO results for each checked image (one for the
+# signature check, one for the final verdict), so each pod appears twice.
+# invoice-api/third-party-image is deliberately absent: the rule must
+# produce no result at all for an image outside ghcr.io/kelechi-*.
+#
+# These pods name real images in the registry, so this test needs the
+# network, and it breaks if those images are deleted.
+signed-by-shared-pipeline invoice-api/signed-by-digest pass
+signed-by-shared-pipeline invoice-api/signed-by-digest pass
+signed-by-shared-pipeline invoice-api/signed-by-tag pass
+signed-by-shared-pipeline invoice-api/signed-by-tag pass
+signed-by-shared-pipeline invoice-api/unsigned-image fail
+signed-by-shared-pipeline invoice-api/unsigned-image fail

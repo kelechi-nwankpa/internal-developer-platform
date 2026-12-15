@@ -1,0 +1,48 @@
+---
+# A real release of invoice-api, written as the digest the pipeline
+# signed (the multi-platform index). Must pass.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: signed-by-digest
+  namespace: invoice-api
+spec:
+  containers:
+    - name: app
+      image: ghcr.io/kelechi-platform/invoice-api@sha256:269afb208c4909c189231e8dcd56a4c37d93bd92716bcaeb9a60394d549d944b
+---
+# The same release written as its tag, the way manifests write it.
+# Must pass.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: signed-by-tag
+  namespace: invoice-api
+spec:
+  containers:
+    - name: app
+      image: ghcr.io/kelechi-platform/invoice-api:sha-b3c866b
+---
+# A real image in the platform's registry that carries NO signature: the
+# amd64 part of the release above. The pipeline signs the index, not
+# each part, so this stands in for "pushed by hand". Must fail.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: unsigned-image
+  namespace: invoice-api
+spec:
+  containers:
+    - name: app
+      image: ghcr.io/kelechi-platform/invoice-api@sha256:aa82a5ad17c05b5168e91b48f96d4b29c53165dbb7ce07b55e4425675ab475dd
+---
+# A third-party image. Outside the rule: must produce no result at all.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: third-party-image
+  namespace: invoice-api
+spec:
+  containers:
+    - name: app
+      image: docker.io/envoyproxy/envoy:distroless-v1.37.0
