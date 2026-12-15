@@ -114,6 +114,10 @@ export KUBECONFIG=~/.kube/idp-eks.config
 kubectl config current-context    # expect: idp-eks
 ```
 
+This applies to this terminal window only, and it stays until you undo
+it (Step 10). The laptop cluster is not reachable from this window in
+the meantime.
+
 | If | Then |
 |---|---|
 | "the cluster does not answer" | The cluster may need a minute more. Run it again; it is safe to repeat. |
@@ -294,6 +298,18 @@ git push
 rm ~/.kube/idp-eks.config     # it points at a cluster that no longer exists
 make aws-audit                # once more, an hour later
 ```
+
+Then, **in every terminal window where you ran the `export` in Step 2**:
+
+```bash
+unset KUBECONFIG
+kubectl config current-context    # expect: kind-idp
+```
+
+Deleting the file is not enough. The window still points at it, so every
+`kubectl` command there fails with `context "kind-idp" does not exist`
+until you unset it or close the window. This caught the owner twice
+after the 2026-12-03 session.
 
 - Write the result into the Phase 9 log: what worked first time, what
   did not, every `AccessDenied`, and the timings.
