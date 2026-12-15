@@ -97,12 +97,19 @@ spec:
           title: Destination repository
           type: string
           description: |
-            GitHub owner + repo for the new service. Must not already exist
+            Name of the new repository. It is created in the
+            kelechi-platform organisation and must not already exist
             (publish:github refuses to overwrite).
           ui:field: RepoUrlPicker
           ui:options:
             allowedHosts:
               - github.com
+            # Only the organisation is offered. A GitHub App cannot
+            # create a repository in a personal account: GitHub answers
+            # "Rate Limit Exceeded", which hides the real cause
+            # (docs/phases/phase-5-backstage.md, Wave 3, bug 1).
+            allowedOwners:
+              - kelechi-platform
 
   # ─────────────────────────────────────────────────────────────
   # steps — Scaffolder actions (executed server-side on submit)
@@ -142,7 +149,8 @@ spec:
           repo_url: https://github.com/${{ (parameters.repoUrl | parseRepoUrl).owner }}/${{ (parameters.repoUrl | parseRepoUrl).repo }}.git
 
     # 3. Create the new service GitHub repo + first commit.
-    #    GitHub App creds (installed on this account) authorize this;
+    #    The platform's GitHub App authorizes this. The App is installed
+    #    on the kelechi-platform organisation, where new repositories go;
     #    see docs/phases/phase-5-backstage.md Wave 2 for the auth path.
     - id: publish-service
       name: Create GitHub repo + push service
