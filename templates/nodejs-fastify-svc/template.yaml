@@ -162,6 +162,18 @@ spec:
         defaultBranch: main
         # Public — portfolio project. Toggle to `private` for real orgs.
         repoVisibility: public
+        # No branch protection on the new repository. Left unset, this
+        # step protects `main` with: 1 approving review, applied to
+        # admins too, changes only through a pull request. Two things
+        # then break (found by the real Create run, 2026-12-15):
+        #   - a one-person organisation can never merge, because nobody
+        #     may approve their own pull request;
+        #   - the pipeline's deploy step commits the new image tag
+        #     straight to `main` and would be rejected.
+        # A team should keep protection and instead let the pipeline's
+        # bot bypass it (`bypassPullRequestAllowances`). Not built here;
+        # listed under "Known limits" in the root README.
+        protectDefaultBranch: false
         # First commit author + message. Co-authors omitted (user policy).
         gitCommitMessage: |
           feat: scaffold ${{ parameters.name }} from nodejs-fastify-svc template

@@ -106,6 +106,7 @@ The next AWS session cost $0.83. The full account is in [docs/COST.md](docs/COST
 ## Known limits
 
 - **Image signatures are created but not yet checked** when a pod starts.
+- **New service repositories have no branch protection.** The pipeline deploys by committing the new image tag to `main`, which a protected branch rejects. A team would keep protection and let only the pipeline bypass it; that is not built.
 - **One template and one resource type.** Node.js services and buckets only; no database yet.
 - **The AWS slice is partial.** It runs the delivery path, the gateway and one service. The portal and the monitoring stack run on the laptop cluster only.
 - **AWS is session-only.** Nothing runs there between sessions, by design.
