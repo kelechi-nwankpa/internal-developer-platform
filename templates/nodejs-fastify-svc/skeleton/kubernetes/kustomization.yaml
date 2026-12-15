@@ -4,8 +4,8 @@
 # Groups all k8s manifests so ArgoCD (or a human running `kubectl apply -k .`)
 # applies them together with consistent labels + namespace.
 #
-# ArgoCD's Application (see ../argocd/application.yaml) points at this
-# directory. Argo detects the kustomization.yaml + runs `kustomize build`
+# ArgoCD's Application (platform/argocd/apps/${{ values.name }}.yaml in the
+# platform repository) points at this directory. Argo detects the kustomization.yaml + runs `kustomize build`
 # → applies output.
 
 apiVersion: kustomize.config.k8s.io/v1beta1
@@ -25,6 +25,12 @@ resources:
   - deployment.yaml
   - service.yaml
   - servicemonitor.yaml
-  - externalsecret.yaml
   - objectbucket.yaml
   - httproute.yaml
+  # externalsecret.yaml is NOT listed on purpose. It copies the service's
+  # settings from Vault, and a new service has none. Listed, it reported
+  # "Secret does not exist" and ArgoCD marked the whole service Degraded
+  # although it was healthy (first real Create run, 2026-12-15).
+  # When the service gets its first secret: ask a platform engineer to
+  # store it in Vault, then add this line and merge:
+  #   - externalsecret.yaml

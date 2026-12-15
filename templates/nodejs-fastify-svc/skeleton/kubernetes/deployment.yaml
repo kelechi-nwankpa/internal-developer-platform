@@ -71,10 +71,11 @@ spec:
             # App config synced from Vault via ExternalSecret (see
             # externalsecret.yaml). Contents defined by whoever owns
             # the Vault path secret/${{ values.owner }}/${{ values.name }}.
-            # optional: a new service usually has no secret config yet.
-            # Without this, the pod can't start until someone seeds Vault
-            # by hand (platform-hello went down for exactly this after a
-            # Vault reset). Add keys at the Vault path when you need them.
+            # optional: a new service has no secret config, and the
+            # ExternalSecret that creates this Secret is switched off
+            # until it does (see kustomization.yaml). Without `optional`
+            # the pod could not start (platform-hello went down for
+            # exactly this after a Vault reset).
             - secretRef:
                 name: ${{ values.name }}-config
                 optional: true

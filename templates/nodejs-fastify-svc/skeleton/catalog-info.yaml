@@ -56,4 +56,5 @@ spec:
   # What this service needs from the platform to work.
   dependsOn:
     - component:default/crossplane          # creates the service's bucket (kubernetes/objectbucket.yaml)
-    - component:default/external-secrets    # copies its settings from Vault (kubernetes/externalsecret.yaml)
+    # Add `component:default/external-secrets` when you turn on
+    # kubernetes/externalsecret.yaml.

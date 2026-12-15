@@ -31,10 +31,10 @@ nodejs-fastify-svc/
 | A build pipeline: test, build, scan, sign, record the version | `skeleton/.github/workflows/ci.yml`, which calls [`reusable-service-ci.yml`](../.github/workflows/reusable-service-ci.yml) |
 | An HTTPS address through the shared gateway | `skeleton/kubernetes/httproute.yaml` |
 | A private bucket and its credentials | `skeleton/kubernetes/objectbucket.yaml` |
-| Its own settings from Vault | `skeleton/kubernetes/externalsecret.yaml` |
+| A way to read secrets from Vault, switched off until needed | `skeleton/kubernetes/externalsecret.yaml` |
 | A catalogue entry in the portal | `skeleton/catalog-info.yaml` |
 
-**One manual step:** the new service reads `secret/<owner>/<name>` from Vault. The service starts without it, but its `ExternalSecret` reports an error until that path holds at least one key. The command is in the header of `skeleton/kubernetes/externalsecret.yaml`.
+**One manual step:** GitHub makes a new image private by default in an organisation, and the cluster downloads images without a login. After the first pipeline run, switch the image to public on its package settings page (the organisation must allow public images under Settings → Packages). The service's Vault settings are switched off until the service has a secret; turning them on is described in the generated README.
 
 ## What the form does
 
