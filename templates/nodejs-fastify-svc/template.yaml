@@ -184,8 +184,9 @@ spec:
           Review checklist:
           - [ ] Service name follows DNS-1035 (regex-enforced in template)
           - [ ] Image tag is pinned semver, not `latest` (CLAUDE.md §9)
-          - [ ] `${{ parameters.name }}` namespace has Vault secrets seeded
-                (else pod crashloops until app-config exists)
+          - [ ] Vault has a key at `secret/${{ parameters.owner }}/${{ parameters.name }}`
+                (without one the service still starts, but its
+                ExternalSecret reports an error)
           - [ ] Owner group `${{ parameters.owner }}` exists in catalog
         targetBranchName: main
         sourcePath: ./platform-additions

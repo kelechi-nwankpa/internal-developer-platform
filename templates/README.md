@@ -34,7 +34,7 @@ nodejs-fastify-svc/
 | Its own settings from Vault | `skeleton/kubernetes/externalsecret.yaml` |
 | A catalogue entry in the portal | `skeleton/catalog-info.yaml` |
 
-**One manual step:** the new service reads `secret/<owner>/<name>` from Vault. That path must hold at least one key before the pod can start. The command is in the header of `skeleton/kubernetes/externalsecret.yaml`.
+**One manual step:** the new service reads `secret/<owner>/<name>` from Vault. The service starts without it, but its `ExternalSecret` reports an error until that path holds at least one key. The command is in the header of `skeleton/kubernetes/externalsecret.yaml`.
 
 ## What the form does
 

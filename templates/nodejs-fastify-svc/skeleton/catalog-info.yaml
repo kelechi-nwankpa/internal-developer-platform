@@ -1,18 +1,14 @@
 ---
-# catalog-info.yaml — Backstage Component entity for ${{ values.name }}
+# catalog-info.yaml: the portal's catalogue entry for ${{ values.name }}
 #
-# Rendered into the scaffolded service's git repo. Registered in Backstage
-# by adding a URL Location pointing at this file (users commit their
-# service repo, add its raw URL to platform/argocd/apps/backstage.yaml →
-# appConfig.catalog.locations).
+# The create form registers this file in Backstage for you (the
+# `catalog:register` step of the template). Nothing to add by hand.
+# After that, Backstage re-reads this file from the `main` branch, so a
+# change here shows up in the portal a few minutes after it is merged.
 #
-# Annotations wire this Component to the platform's operational surfaces:
-#   backstage.io/kubernetes-label-selector — K8s plugin scrapes pods/deploys
-#   backstage.io/techdocs-ref               — TechDocs mkdocs pointer
-#   argocd/app-name                          — ArgoCD plugin shows sync state
-#   github.com/project-slug                 — GitHub plugin (Wave 2 install)
-#
-# See ADR-0028 for the Backstage catalog design + FM6 for CRD-defaults.
+# Every link, annotation and relation below points at something that
+# exists. Backstage shows a warning on the page for each reference it
+# cannot resolve, so add one only when its target is real.
 
 apiVersion: backstage.io/v1alpha1
 kind: Component
@@ -26,61 +22,38 @@ metadata:
     - typescript
     - golden-path
   links:
-    - title: ArgoCD Application
-      url: https://argocd.idp.seniormankelz.dev/applications/${{ values.name }}
+    - title: Pipeline runs
+      url: https://github.com/${{ values.github_org }}/${{ values.name }}/actions
       icon: dashboard
-    - title: Grafana dashboards
-      url: https://grafana.idp.seniormankelz.dev/d/nodejs-service?var-service=${{ values.name }}
-      icon: dashboard
-    - title: Runbooks
-      url: https://github.com/${{ values.github_org }}/${{ values.name }}/tree/main/docs/runbooks
-      icon: docs
+    - title: Container images
+      url: https://github.com/${{ values.github_org }}/${{ values.name }}/pkgs/container/${{ values.name }}
+      icon: catalog
   annotations:
-    # ─────────────────────────────────────────────────────────
-    # Kubernetes plugin — pods/deployments show on Component page
-    # ─────────────────────────────────────────────────────────
+    # Kubernetes tab: which pods belong to this service.
     backstage.io/kubernetes-id: ${{ values.name }}
     backstage.io/kubernetes-namespace: ${{ values.name }}
     backstage.io/kubernetes-label-selector: "app=${{ values.name }}"
 
-    # ─────────────────────────────────────────────────────────
-    # ArgoCD plugin (Wave 2 of Phase 5 install)
-    # ─────────────────────────────────────────────────────────
+    # ArgoCD card: sync and health of the Application with this name.
     argocd/app-name: ${{ values.name }}
 
-    # ─────────────────────────────────────────────────────────
-    # GitHub integration (Wave 2 of Phase 5 install)
-    # ─────────────────────────────────────────────────────────
+    # Source links and the "View source" button.
     github.com/project-slug: ${{ values.github_org }}/${{ values.name }}
 
-    # ─────────────────────────────────────────────────────────
-    # TechDocs — auto-built from docs/ in the service repo
-    # ─────────────────────────────────────────────────────────
-    backstage.io/techdocs-ref: dir:.
-
-    # ─────────────────────────────────────────────────────────
-    # PagerDuty / Sentry / other links (Wave 2/3 as plugins land)
-    # ─────────────────────────────────────────────────────────
-    # pagerduty.com/integration-key: <populated on wire-up>
-    # sentry.io/project-slug: <populated on wire-up>
+    # No `backstage.io/techdocs-ref` on purpose: the template ships no
+    # mkdocs.yml, so a Docs tab would only show a build error. Add the
+    # annotation together with mkdocs.yml and a docs/ folder.
 
 spec:
   type: service
-  lifecycle: experimental       # bump to `production` once real traffic
+  lifecycle: experimental       # change to `production` once it serves real users
   owner: group:default/${{ values.owner }}
 
-  # System — logical grouping. Change to whatever domain this service
-  # belongs to (payments, catalog, checkout, etc.).
-  system: platform
+  # No `system` on purpose: the catalogue's systems (platform-infra,
+  # platform-observability, platform-security) describe the platform
+  # itself. Add `system: <name>` once your team has one in the catalogue.
 
-  # APIs this service provides — populate as OpenAPI/GraphQL/gRPC APIs
-  # get added. Register each one as its own kind: API entity.
-  providesApis: []
-  consumesApis: []
-
-  # DependsOn — infrastructure + services this component needs to work.
-  # These are cluster-scoped resources materialised by the platform.
+  # What this service needs from the platform to work.
   dependsOn:
-    - resource:default/${{ values.name }}-bucket   # ObjectBucket XRC
-    - component:default/vault                    # secret backend
-    - component:default/otel-collector           # trace collector
+    - component:default/crossplane          # creates the service's bucket (kubernetes/objectbucket.yaml)
+    - component:default/external-secrets    # copies its settings from Vault (kubernetes/externalsecret.yaml)

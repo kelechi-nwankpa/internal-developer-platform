@@ -2,138 +2,123 @@
 
 ${{ values.description }}
 
-Scaffolded from [nodejs-fastify-svc](https://github.com/kelechi-nwankpa/internal-developer-platform/tree/main/templates/nodejs-fastify-svc) — the IDP's Node.js golden path template ([ADR-0031](https://github.com/kelechi-nwankpa/internal-developer-platform/blob/main/docs/adr/0031-golden-path-template-nodejs-fastify.md)).
+This repository was created by the platform's create form, from the [nodejs-fastify-svc](https://github.com/kelechi-nwankpa/internal-developer-platform/tree/main/templates/nodejs-fastify-svc) template. The reasons behind the template are in [ADR-0031](https://github.com/kelechi-nwankpa/internal-developer-platform/blob/main/docs/adr/0031-golden-path-template-nodejs-fastify.md).
 
-## What you get out of the box
+## What you start with
 
-- **Fastify 5** (TypeScript, ES modules, distroless container)
-- **OpenTelemetry auto-instrumentation** → traces to Tempo via OTLP HTTP
-- **pino** structured JSON logger with `trace_id` injection on every line
-- **prom-client** `/metrics` endpoint scraped by Prometheus
-- **S3 bucket** provisioned by [Crossplane ObjectBucket XRD](https://github.com/kelechi-nwankpa/internal-developer-platform/blob/main/docs/adr/0027-first-xrd-objectbucket.md)
-- **ArgoCD Application** for GitOps deployment
-- **Backstage Component entity** so this service shows up in the developer portal
+| You get | Where it is |
+|---|---|
+| A small web service (Fastify 5, TypeScript) with tests | `src/`, `test/` |
+| A container image with no shell, running as a non-root user | `Dockerfile` |
+| A pipeline that tests, builds, scans and signs the image, then deploys it | `.github/workflows/ci.yml` |
+| Two copies of the service, with health checks | `kubernetes/deployment.yaml` |
+| An HTTPS address: `${{ values.name }}.idp.seniormankelz.dev` | `kubernetes/httproute.yaml` |
+| A private storage bucket of its own | `kubernetes/objectbucket.yaml` |
+| Metrics, logs and traces sent to the platform's Grafana | `kubernetes/servicemonitor.yaml`, `src/observability.ts`, `src/logger.ts` |
+| Settings read from Vault | `kubernetes/externalsecret.yaml` |
+| An entry in the portal's catalogue | `catalog-info.yaml` |
 
-## Local development
+## How it gets deployed
 
-Requires Node 22 (see [`.nvmrc`](.nvmrc) or use `nvm use 22`).
+You do not deploy by hand. Two things happened when the form was submitted:
 
-```bash
-# Install dependencies
-npm install
+1. This repository was created and its pipeline started.
+2. A pull request was opened in the [platform repository](https://github.com/kelechi-nwankpa/internal-developer-platform/pulls). It adds one file that tells ArgoCD about this service.
 
-# Set OTel env vars pointing at your local OTel Collector (assumes kubectl port-forward)
-export OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:4318
-export OTEL_SERVICE_NAME=${{ values.name }}
-export OTEL_RESOURCE_ATTRIBUTES="service.namespace=${{ values.owner }},deployment.environment=local"
+**Nothing runs until a platform engineer merges that pull request.** After the merge, ArgoCD creates the namespace `${{ values.name }}` and keeps it matching the `kubernetes/` folder of this repository.
 
-# Hot-reload dev server
-npm run dev
+From then on, every merge to `main` here is deployed automatically: the pipeline builds a new image and commits its tag to `kubernetes/kustomization.yaml`, and ArgoCD applies that commit.
 
-# Send a request → generates a span → check Grafana Tempo Explore
-curl http://localhost:3000/hello
-```
+The image tag written in `kubernetes/deployment.yaml` (`${{ values.image_tag }}`) is a starting value only. The first pipeline run on `main` replaces it with the tag of the image it built.
 
 ## Endpoints
 
 | Path | Purpose |
 |---|---|
-| `GET /healthz` | Liveness probe (200 = process alive) |
-| `GET /readyz` | Readiness probe (200 = ready to serve traffic) |
-| `GET /metrics` | Prometheus metrics (default Node.js metrics + custom counters) |
-| `GET /hello` | Example endpoint — touches S3 bucket to demonstrate infra integration |
+| `GET /healthz` | Liveness check: the process is alive |
+| `GET /readyz` | Readiness check: ready to receive traffic |
+| `GET /metrics` | Metrics for Prometheus |
+| `GET /hello` | Example: writes a small file to the bucket, reads it back, returns both |
 
-## Building the container
-
-```bash
-npm run docker:build   # → ${{ values.name }}:local
-npm run docker:run     # runs locally with .env
-```
-
-## Deploying to the platform
-
-The [`kubernetes/`](kubernetes/) directory has all resources needed:
-
-- `deployment.yaml` — 2 replicas, distroless image, envFrom the ExternalSecret + ObjectBucket connection secret
-- `service.yaml` — ClusterIP
-- `servicemonitor.yaml` — Prometheus scrape config (labels match kube-prometheus-stack's selector after the ADR-0024 postscript fix)
-- `externalsecret.yaml` — ESO CR pulling app config from Vault at `secret/${{ values.owner }}/${{ values.name }}`
-- `objectbucket.yaml` — Crossplane XRC that provisions the S3 bucket + writes connection secret
-- Edge routing: `kubernetes/httproute.yaml` attaches to the platform's shared Gateway (ADR-0033); TLS and the certificate are the platform's. On kind: `curl -k --resolve ${{ values.name }}.idp.seniormankelz.dev:443:127.0.0.1 https://${{ values.name }}.idp.seniormankelz.dev/hello`.
-
-Deploy via ArgoCD:
+On the laptop cluster the address does not resolve by itself, so point it at the local gateway:
 
 ```bash
-# Copy argocd/application.yaml into the platform repo
-cp argocd/application.yaml <platform-repo>/platform/argocd/apps/${{ values.name }}.yaml
-git -C <platform-repo> add . && git -C <platform-repo> commit -m "feat: deploy ${{ values.name }}"
-git -C <platform-repo> push
-# ArgoCD's root app-of-apps picks it up on next reconcile
+curl -k --resolve ${{ values.name }}.idp.seniormankelz.dev:443:127.0.0.1 \
+  https://${{ values.name }}.idp.seniormankelz.dev/hello
 ```
 
-## CI/CD
+## Settings and secrets
 
-Every push to this repo triggers the reusable CI/CD workflow in the platform repo ([`kelechi-nwankpa/internal-developer-platform/.github/workflows/reusable-service-ci.yml`](https://github.com/kelechi-nwankpa/internal-developer-platform/blob/main/.github/workflows/reusable-service-ci.yml)). See [ADR-0032](https://github.com/kelechi-nwankpa/internal-developer-platform/blob/main/docs/adr/0032-cicd-pipeline-reusable-workflow-oidc-cosign.md) for the pipeline design.
+The service reads its settings from Vault at `secret/${{ values.owner }}/${{ values.name }}`. Each key stored there becomes an environment variable in the pod. Nothing secret belongs in this repository.
 
-Local wrapper is at [`.github/workflows/ci.yml`](.github/workflows/ci.yml) — ~15 lines. Do NOT edit it to add scanners or stages; instead, PR the reusable workflow in the platform repo so every service benefits.
+The service starts without any settings. Until the Vault path holds at least one key, the `ExternalSecret` named `${{ values.name }}-config` reports an error, which is expected. A platform engineer adds the first key; the command is in the header of `kubernetes/externalsecret.yaml`.
 
-### Repo-settings prerequisites (one-time setup)
+The bucket's name and credentials arrive separately, in a Secret that the platform writes (`${{ values.name }}-bucket-conn`). You do not manage those.
 
-Before CI/CD works end-to-end, enable these in **Settings → Actions → General**:
+## Work on it locally
 
-1. **Workflow permissions** → "Read and write permissions"
-2. **Allow GitHub Actions to create and approve pull requests** → on
+You need Node.js 22.
 
-Without #1, the pipeline's `update-manifest` step gets a 403 on the git push-back.
+```bash
+npm install
+npm test
+npm run dev      # restarts on every change, serves on http://localhost:3000
+```
 
-### What runs on each event
+`/healthz`, `/readyz` and `/metrics` work straight away. `/hello` needs a bucket, so on your own machine it answers with an error unless you set `BUCKET_NAME`, `AWS_REGION` and credentials for a bucket you can reach.
 
-| Event | Jobs run |
+To build the image the way the pipeline does:
+
+```bash
+npm run docker:build   # builds ${{ values.name }}:local
+```
+
+`make help` lists the same commands as make targets.
+
+## The pipeline
+
+`.github/workflows/ci.yml` is a short file that calls the platform's [shared pipeline](https://github.com/kelechi-nwankpa/internal-developer-platform/blob/main/.github/workflows/reusable-service-ci.yml). The design is in [ADR-0032](https://github.com/kelechi-nwankpa/internal-developer-platform/blob/main/docs/adr/0032-cicd-pipeline-reusable-workflow-oidc-cosign.md).
+
+Do not add scanners or stages to the local file. Propose the change to the shared pipeline, so every service gets it.
+
+| Event | What runs |
 |---|---|
-| Pull request to `main` | install-and-test, build, scan |
-| Push to `main` (merge) | all 6: adds push + sign + update-manifest |
-| Tag push `v*` | all except update-manifest (releases are declarative; manual manifest bump) |
+| Pull request to `main` | Test, build, scan. Nothing is published |
+| Merge to `main` | Test, build, scan, publish the image, sign it, update the deployment |
+| Tag `v*` | Same as a merge, but the deployment is not updated |
 
-### Pipeline chain
+The scan stops the pipeline on any HIGH or CRITICAL finding.
 
-```text
-install-and-test  →  build (multi-arch distroless)  →  trivy scan (HIGH/CRITICAL blocks)
-                                                               ↓
-   update-manifest  ←  cosign keyless sign  ←  push :sha-<7char> to GHCR
-   (kustomize edit set image + git commit-back + ArgoCD picks up)
-```
+Images are published to `ghcr.io/${{ values.github_org }}/${{ values.name }}`, tagged `sha-<first 7 characters of the commit>`, and `v<version>` for a tag.
 
-### Observing a pipeline run
+**If the last job fails with a 403:** the pipeline could not commit the new image tag to this repository. In **Settings → Actions → General → Workflow permissions**, choose "Read and write permissions" and run the job again.
 
-- GitHub Actions tab in this repo shows the job graph + logs
-- Image tags in GHCR: `ghcr.io/${{ values.github_org }}/${{ values.name }}:sha-<7char>` (every push to main) + `:v<semver>` (on tag release)
-- cosign signatures: verify with `cosign verify --certificate-identity-regexp '.*' --certificate-oidc-issuer https://token.actions.githubusercontent.com ghcr.io/${{ values.github_org }}/${{ values.name }}:sha-<tag>`
-- Manifest commits: `git log --oneline kubernetes/ | grep "chore: deploy"`
+## Roll back
 
-### Rollback
+Each deployment is one commit that changes `kubernetes/kustomization.yaml`. To go back, revert that commit:
 
 ```bash
-# Find a known-good manifest commit
-git log --oneline kubernetes/
-
-# Revert the deploy commit (ArgoCD syncs on next poll)
-git revert <bad-deploy-commit-sha>
+git log --oneline -- kubernetes/kustomization.yaml   # find the bad deployment
+git revert <commit>
 git push
 ```
 
-## Observability drill-down
+ArgoCD applies the revert within a few minutes.
 
-Once deployed + serving traffic:
+## See what it is doing
 
-- **Grafana Explore → Prometheus:** `up{job="${{ values.name }}"} == 1` → confirms scraping
-- **Grafana Explore → Loki:** `{app="${{ values.name }}"}` → structured JSON logs with `trace_id` on every line
-- **Grafana Explore → Tempo:** search by service name `${{ values.name }}` → trace waterfall
-- **Cross-link:** click any log line with `trace_id` → "View Trace" button jumps to Tempo. Click a span in Tempo → "Logs for this span" jumps back to Loki filtered by span tags + time window.
+In the platform's Grafana, under Explore:
 
-## Interview talking points
+| Question | Where | Query |
+|---|---|---|
+| Is it being scraped? | Prometheus | `up{job="${{ values.name }}"}` |
+| What did it log? | Loki | `{app="${{ values.name }}"}` |
+| What happened in one request? | Tempo | search for service name `${{ values.name }}` |
 
-- "This is a **golden path template output** — scaffolded from the IDP in ~10 minutes vs the industry-standard 2 days."
-- "OpenTelemetry SDK is loaded **before any other import** in `src/index.ts` — auto-instrumentation only works if OTel wraps modules at import time."
-- "Structured logging with **trace_id injection** via pino mixin is what makes Grafana's `derivedFields` cross-link work. Regex extracts `trace_id=<hex>` from any log line, click → jump to Tempo."
-- "Distroless container: no shell, no libc, runs as non-root UID 65532. Attack surface roughly the same as running the Node binary bare."
-- "Every service gets an S3 bucket from a Crossplane **ObjectBucket XRC** — one YAML in `kubernetes/objectbucket.yaml`. On kind, materialises against MinIO; on EKS, against real AWS S3. Same YAML, different backend."
+Every log line carries a `trace_id`. Click it in Loki to open that request's trace in Tempo, and from a trace you can jump back to its log lines.
+
+## Rules the platform enforces
+
+- No `:latest` image tags. The pipeline always writes an exact tag.
+- No changes with `kubectl apply`. ArgoCD reverts anything that is not in Git. (`make k8s-apply` exists for debugging only.)
+- No secrets in Git. Use Vault.
