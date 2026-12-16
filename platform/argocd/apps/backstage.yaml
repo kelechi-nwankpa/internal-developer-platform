@@ -173,6 +173,18 @@ spec:
             app:
               title: IDP Portal
               baseUrl: http://localhost:7007
+              # Show the catalogue at the start address (/).
+              #
+              # WHY here: the pod starts with this file as its ONLY
+              # config (`--config /app/app-config-from-configmap.yaml`),
+              # so the same setting in the image's portal/app-config.yaml
+              # is never read in the cluster. Found 2026-12-16: after
+              # the move to Backstage 1.58 the start address showed
+              # "404 page not found" while /catalog worked.
+              extensions:
+                - page:catalog:
+                    config:
+                      path: /
             backend:
               baseUrl: http://localhost:7007
               # Use the Postgres sub-chart (Phase 9 incident fix).
