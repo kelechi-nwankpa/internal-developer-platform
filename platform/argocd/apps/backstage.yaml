@@ -59,7 +59,7 @@ spec:
           image:
             registry: ghcr.io
             repository: kelechi-nwankpa/internal-developer-platform
-            tag: "sha-ae5593c"
+            tag: "sha-8df18f5"
 
           # ───────────────────────────────────────────────────────────
           # Pod Security Standards compliance (Phase 8 Wave 3)
