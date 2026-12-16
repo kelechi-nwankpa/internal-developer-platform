@@ -39,4 +39,41 @@ On 15 December a new service, [`invoice-api`](https://github.com/kelechi-platfor
 ### Not yet proven
 
 - The corrected template has not been run from the form a second time. Each fix was tested on `invoice-api`, but a fresh run is the only proof that a new service now needs just the two expected manual steps.
-- `platform-hello` still ignores the seven base-image findings that `invoice-api` removed. It should move to the Debian 13 base image and have its ignore list emptied.
+- ~~`platform-hello` still ignores the seven base-image findings that `invoice-api` removed.~~ Done on 15 December 2026: it runs on the Debian 13 base image with an empty ignore list.
+
+## The portal upgrade (16 December 2026)
+
+GitHub listed 119 open dependency alerts on this repository, 102 of them in the portal. The portal moved from Backstage 1.55 to 1.58 to reduce them.
+
+### Result
+
+| What | Before | After |
+|---|---|---|
+| Backstage version | 1.55 | 1.58 |
+| Portal image | `sha-ae5593c` | `sha-8df18f5` |
+| Open alerts in the portal | 102 | 47 |
+| Open alerts on the repository | 119 | 64 |
+
+Checked in a browser after the deploy: start page, a fresh GitHub sign-in, the catalogue, the create form and the ArgoCD view.
+
+### What went wrong, in the order it was found
+
+| # | What happened | Cause | Fix |
+|---|---|---|---|
+| 1 | The upgrade command could not install the two newest ArgoCD plugins | They were one day old. `.yarnrc.yml` refuses any package younger than 3 days | The rule was kept. The previous releases (3.2.1 and 1.8.1) were installed |
+| 2 | The image scan found 42 HIGH findings in `tar` 7 | Two third-party plugins bring their own older copy of Backstage's core, which asks for `tar` 7 | A Yarn resolution gives those requests `tar` 8 |
+| 3 | The image scan found 4 HIGH findings in Node.js 24.22.3 | The fixed package, 24.24.0, was listed as the fix but was not yet published by the image's package source | Accepted until 30 December 2026 in `portal/.trivyignore`, approved by the owner. Each line has an expiry date, so the scan fails again by itself |
+| 4 | The start address showed "404 page not found"; `/catalog` worked | The setting that puts the catalogue at `/` is in the image's `app-config.yaml`. The pod reads only the chart values, so in the cluster that setting was never read | The setting was added to the chart values in `platform/argocd/apps/backstage.yaml` |
+
+### What this shows
+
+- **A wrong explanation was acted on first.** Fault 3 was first blamed on the pipeline reusing a saved build step. That reuse is real, and the Dockerfile now has a date that forces those steps to run again, but it was not the cause. The real cause was only found because the first fix was tested and did not work.
+- **A setting can exist and never be used.** Fault 4 was a correct setting in a file the cluster does not read. The same setting is now in two files, which must be kept the same.
+- **A clean build is not a working portal.** Compile, tests, build and scan all passed before fault 4 appeared. The portal has one automated test. Only a person in a browser found it.
+- **An existing session is not a sign-in test.** The first browser check passed because the browser still held a session. A private window was needed to test a fresh sign-in.
+
+### Still open
+
+- The four Node.js exceptions end on 30 December 2026.
+- The Crossplane permissions plugin still brings old packages, covered by eleven older exceptions. Keeping or removing it is not decided.
+- Why the start address worked on 1.55 without the chart setting is not proven.

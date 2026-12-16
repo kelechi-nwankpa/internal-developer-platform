@@ -106,7 +106,7 @@ thead { display: table-header-group; }
   </div>
   <div class="meta">
     <div><b>State described</b>Phases 0 to 9 complete, Phase 10 in progress</div>
-    <div><b>Updated</b>15 December 2026</div>
+    <div><b>Updated</b>16 December 2026</div>
     <div><b>Repository</b>github.com/kelechi-nwankpa/<br>internal-developer-platform</div>
   </div>
 </div>
@@ -578,7 +578,7 @@ spec:
 <p class="lead">The three things a developer actually meets: the portal, the template, and the pipeline.</p>
 
 <h2>6.1 Backstage, the portal</h2>
-<div class="card long"><div class="hd">Backstage <span>namespace backstage · chart backstage 2.8.2 · app version 1.55.0 · laptop only</span></div><table>
+<div class="card long"><div class="hd">Backstage <span>namespace backstage · chart backstage 2.8.2 · app version 1.58.0 · laptop only</span></div><table>
 <tr><td>Job</td><td>The catalogue of everything on the platform, a live view of each service's pods and ArgoCD state, and the "Create" form.</td></tr>
 <tr><td>Source</td><td><code>portal/</code>. No custom plugins; it is the standard application with plugins switched on in <code>portal/packages/app/src/App.tsx</code> (screen side) and <code>portal/packages/backend/src/index.ts</code> (server side).</td></tr>
 <tr><td>Image</td><td>Built by <code>.github/workflows/portal-ci.yml</code> and pushed to <code>ghcr.io/kelechi-nwankpa/internal-developer-platform:sha-&lt;7 characters&gt;</code>. Base image: Chainguard <code>wolfi-base</code> with Node 24, not running as root.</td></tr>
@@ -588,7 +588,9 @@ spec:
 <tr><td>Cluster access</td><td>Read-only. It can view most objects in every namespace but cannot read Secrets and cannot change anything. Towards ArgoCD it uses a separate account that can only list and view applications.</td></tr>
 <tr><td>Reach it</td><td><code>kubectl -n backstage port-forward svc/backstage 7007:7007</code>, then <code>http://localhost:7007</code>.</td></tr>
 <tr><td>Watch for</td><td><ul>
-<li><b>The deployed image tag is changed by hand</b> in <code>backstage.yaml</code> (currently <code>sha-ae5593c</code>). The pipeline builds the image but does not update that file.</li>
+<li><b>The deployed image tag is changed by hand</b> in <code>backstage.yaml</code> (currently <code>sha-8df18f5</code>). The pipeline builds the image but does not update that file.</li>
+<li><b>The pod reads only the chart values as its settings.</b> The file <code>portal/app-config.yaml</code> inside the image is not read in the cluster. A front-end setting must be in <code>backstage.yaml</code> to take effect; the start page setting is written in both files and they must be kept the same.</li>
+<li><b>Four Node.js findings are accepted until 30 December 2026</b> in <code>portal/.trivyignore</code>, because the fixed Node.js package was not yet published. After that date the portal build fails its scan until the image installs the fixed package.</li>
 <li>The GitHub sign-in callback is registered for <code>http://localhost:7007</code>. A public address needs it registered again.</li>
 <li>Two GitHub identities are involved: an OAuth App for people signing in, and a GitHub App that the Scaffolder uses to create repositories and pull requests.</li>
 <li>Every URL Backstage fetches must be allowed in <code>backend.reading.allow</code>, or the fetch is refused.</li>
@@ -1039,7 +1041,7 @@ vault secrets enable -path=secret -version=2 kv
 <tr><td>12</td><td>Base images float or age silently</td><td>The portal's base image is not pinned; pinned images have no update bot.</td></tr>
 <tr><td>13</td><td>Unused AWS pieces: the logs key, both image repositories, the GitHub deploy role</td><td>Created each session and never used. Either use them or remove them.</td></tr>
 <tr><td>14</td><td>Budget alarms count only tagged resources</td><td>The Phase 1 log says tags caught 27% of spend. There is no alarm on the account total.</td></tr>
-<tr><td>15</td><td>The portal's dependencies are behind</td><td>On 15 December 2026 GitHub listed 119 open dependency alerts on the platform repository, 98 of them in the portal's lock file. Most are in packages that other packages pull in. The portal has not been rebuilt since November; its next build is scanned and may be stopped until they are updated.</td></tr>
+<tr><td>15</td><td>The portal's dependencies are behind</td><td>On 16 December 2026 the portal moved from Backstage 1.55 to 1.58, and GitHub's open dependency alerts on the platform repository fell from 119 to 64 (47 in the portal, 13 in the AWS code's development tools, 4 in the template). Most of the portal's remainder comes from two things with no installable fix: the Crossplane permissions plugin, which has had no release since September 2025 and brings old packages with it, and <code>react-router</code> 6. Eleven findings from that plugin are in the portal's ignore file.</td></tr>
 </tbody>
 </table>
 
