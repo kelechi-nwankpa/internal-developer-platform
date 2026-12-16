@@ -100,3 +100,26 @@ CVE-2026-55553
 # msal-node is transitively pulled by the Azure auth module which we
 # don't configure — Azure OAuth is not in our providers list.
 CVE-2026-109461
+
+# ─────────────────────────────────────────────────────────────────
+# TEMPORARY — approved by the owner on 2026-12-16, expires 2026-12-30
+# ─────────────────────────────────────────────────────────────────
+# 4 HIGH findings against the OS package nodejs-24 24.22.3-r2 (two
+# denial-of-service, one user impersonation, one server impersonation).
+# The fix is listed as nodejs-24 24.24.0-r0, but on 2026-12-16 the
+# image's package source (apk.cgr.dev/chainguard, and
+# packages.wolfi.dev/os) offers nothing newer than 24.22.3-r2, so no
+# install can clear them. nodejs-22 from the same source is further
+# behind (7 findings), so changing the Node.js line does not help.
+#
+# Why accept for now: this image also removes 42 tar findings and moves
+# Backstage 1.55 → 1.58. Holding it back keeps a worse image running.
+#
+# `exp:` makes Trivy stop honouring each line after that date, so the
+# scan fails again by itself and this cannot be forgotten. To clear it
+# for real: raise OS_PATCH_DATE in portal/Dockerfile (both places),
+# confirm the build installs nodejs-24 >= 24.24.0, delete this block.
+CVE-2026-143941 exp:2026-12-30
+CVE-2026-143942 exp:2026-12-30
+CVE-2026-143943 exp:2026-12-30
+CVE-2026-143948 exp:2026-12-30

@@ -58,10 +58,19 @@
 # ─────────────────────────────────────────────────────────────────
 FROM cgr.dev/chainguard/wolfi-base AS deps
 
+# OS_PATCH_DATE: the pipeline reuses a saved copy of a build step when
+# the step's text is unchanged, so "install the newest Node.js" kept
+# returning the Node.js of the day it was first saved (found
+# 2026-12-16: the scan failed on Node.js 24.22.3 when 24.24.0 was out).
+# Changing this date forces the two `apk` steps to run again and fetch
+# today's packages. Raise it whenever the scan reports an OS package.
+ARG OS_PATCH_DATE=2026-12-16
+
 # Node 22 (project-pinned major) + yarn-berry launcher (defers to the
 # repo-pinned Yarn release via .yarnrc.yml yarnPath) + native-module
 # build chain. `build-base` = Wolfi's gcc/g++/make meta-package.
-RUN apk upgrade --no-cache && \
+RUN echo "os patches as of ${OS_PATCH_DATE}" && \
+    apk upgrade --no-cache && \
     apk add --no-cache \
         nodejs-24 \
         npm \
@@ -117,7 +126,10 @@ FROM cgr.dev/chainguard/wolfi-base AS runtime
 # image build time — a full-distroless runtime that drops yarn is the
 # Phase 10 polish refactor), sqlite-libs for better-sqlite3's runtime
 # linkage, ca-certificates for HTTPS.
-RUN apk upgrade --no-cache && \
+# OS_PATCH_DATE: see the note in stage 1. Keep both dates the same.
+ARG OS_PATCH_DATE=2026-12-16
+RUN echo "os patches as of ${OS_PATCH_DATE}" && \
+    apk upgrade --no-cache && \
     apk add --no-cache \
         nodejs-24 \
         yarn-berry \
