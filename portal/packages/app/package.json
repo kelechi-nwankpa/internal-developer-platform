@@ -14,7 +14,7 @@
     "lint": "backstage-cli package lint"
   },
   "dependencies": {
-    "@backstage-community/plugin-argocd": "^3.2.1",
+    "@backstage-community/plugin-argocd": "^3.3.0",
     "@backstage/cli": "^0.37.0",
     "@backstage/core-components": "^0.18.17",
     "@backstage/core-plugin-api": "^1.13.1",
@@ -52,11 +52,11 @@
   },
   "devDependencies": {
     "@backstage/frontend-test-utils": "^1.0.1",
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.66.1",
     "@testing-library/dom": "^9.0.0",
     "@testing-library/jest-dom": "^6.0.0",
     "@testing-library/react": "^14.0.0",
-    "@testing-library/user-event": "^14.6.12",
+    "@testing-library/user-event": "^14.6.15",
     "@types/react-dom": "*",
     "cross-env": "^7.0.0"
   },
